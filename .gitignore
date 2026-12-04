@@ -1,0 +1,16 @@
+# 依赖
+node_modules/
+
+# 🔴 本地数据（含加密凭证/命令历史，绝不提交）
+data/
+config.json
+servers.json
+
+# 构建产物 / 打包副本
+serverStatus-src.zip
+serverStatus-src/
+offline-bundle/
+
+# 系统文件
+*.log
+.DS_Store

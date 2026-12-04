@@ -1,0 +1,17 @@
+{
+  "name": "server-status-dashboard",
+  "version": "0.1.0",
+  "description": "通过 SSH 在远程服务器上执行 shell 脚本并在网页仪表盘实时查看输出",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "ssh2": "^1.16.0",
+    "xlsx": "^0.18.5"
+  }
+}

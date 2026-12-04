@@ -1,0 +1,13 @@
+{
+  "_说明": "这里只有全局设置；服务器列表（含密码/密钥）保存在 servers.json，通过页面「服务器管理」维护",
+
+  "_allowArbitraryPath": "true=可输入任意绝对路径执行；false=只允许执行每台服务器各自 scriptsDir 下的脚本",
+  "allowArbitraryPath": true,
+
+  "_timeoutMs": "单个脚本最长运行时间（毫秒），超时自动终止",
+  "timeoutMs": 300000,
+
+  "_listenHost": "仪表盘监听地址，127.0.0.1 表示仅本机可访问；需要局域网访问改成 0.0.0.0（注意安全）",
+  "listenHost": "127.0.0.1",
+  "listenPort": 3000
+}
