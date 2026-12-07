@@ -1,0 +1,241 @@
+<body>
+<a class="skip-link" href="#main">跳到主内容</a>
+<div class="app">
+  <aside class="sidebar">
+    <div class="side-brand" id="side-brand" role="button" tabindex="0" data-tip="回到「服务器」页">KoalaServer</div>
+    <div class="search-trigger" id="btn-palette" role="button" tabindex="0" aria-label="搜索（Ctrl K）" data-tip="搜索服务器、流水线、操作">
+      <svg class="ic ic-s" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span class="kbd">Ctrl K</span>
+    </div>
+    <nav class="side-nav" id="side-nav"></nav>
+    <div class="side-foot">
+      <div class="nav-item" id="btn-side-collapse" role="button" tabindex="0" data-tip="收起侧栏">
+        <span class="nav-ic" data-ic="chevrons-left"></span><span class="lbl">收起侧栏</span>
+      </div>
+      <div class="nav-item" id="btn-theme" role="button" tabindex="0" data-tip="切换深色 / 浅色主题">
+        <span class="nav-ic" id="theme-ic"></span><span class="lbl" id="theme-lb">浅色模式</span>
+      </div>
+      <div class="nav-item" id="btn-about" role="button" tabindex="0">
+        <span class="nav-ic" id="ic-about"></span><span class="lbl">关于</span>
+      </div>
+    </div>
+  </aside>
+  <main class="main" id="main">
+
+    <!-- ============ 服务器仪表盘 ============ -->
+    <section class="page active" id="page-dashboard">
+      <div class="wrap">
+        <header class="page-head">
+          <div class="page-head-titles">
+            <h1>服务器</h1>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn ghost" id="btn-batch"><span class="ic-wrap" data-ic="list-checks"></span>批量操作</button>
+            <button class="btn ghost" id="btn-commands"><span class="ic-wrap" data-ic="terminal"></span>常用命令</button>
+            <button class="btn" id="btn-more-dash"><span class="ic-wrap" data-ic="more"></span>更多</button>
+            <button class="btn primary" id="btn-manage"><span class="ic-wrap" data-ic="server"></span>管理服务器</button>
+          </div>
+        </header>
+
+        <div class="stat-strip" id="dash-stats"></div>
+
+        <div class="toolbar" id="dash-toolbar">
+          <div class="dash-search">
+            <span class="ic-wrap ic-s" data-ic="search"></span>
+            <input type="search" id="dash-search" placeholder="搜索名称 / IP / 标签 / 备注…" autocomplete="off" spellcheck="false">
+          </div>
+          <span style="flex:1"></span>
+          <button class="btn ghost" id="btn-dash-filter"><span class="ic-wrap" data-ic="filter"></span>筛选<span class="cnt" id="dash-filter-cnt" style="display:none"></span></button>
+          <button class="btn ghost sm" id="btn-clear-filter" style="display:none">清除筛选</button>
+        </div>
+        <div id="dash-filter-active" class="chips-row" style="min-height:0;margin-bottom:8px"></div>
+
+        <div id="dashboard"></div>
+        <div class="empty" id="empty" style="display:none">
+          <span data-ic="server" class="ic-holder"></span>
+          还没有服务器
+          <span class="hint">点击右上角「管理服务器」添加第一台机器</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 流水线列表 ============ -->
+    <section class="page" id="page-pipeline">
+      <div class="wrap">
+        <header class="page-head">
+          <div class="page-head-titles">
+            <h1>流水线</h1>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn ghost icon" id="btn-refresh-pipes" data-tip="刷新"><span class="ic-wrap" data-ic="refresh"></span></button>
+            <button class="btn primary" id="btn-new-pipe"><span class="ic-wrap" data-ic="plus"></span>新建流水线</button>
+          </div>
+        </header>
+        <div id="pipe-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ 流水线编辑器 ============ -->
+    <section class="page" id="page-pipe-edit">
+      <div class="wrap wrap-wide">
+        <header class="page-head">
+          <div class="page-head-titles" style="display:flex;align-items:center;gap:10px">
+            <button class="btn ghost icon" id="pe-back" data-tip="返回列表"><span class="ic-wrap" data-ic="arrow-left"></span></button>
+            <h1 id="pipe-title">新建流水线</h1>
+          </div>
+          <div class="page-head-actions">
+            <span class="form-msg" id="p-msg"></span>
+            <button type="button" class="btn primary" id="p-save"><span class="ic-wrap" data-ic="save"></span>保存</button>
+          </div>
+        </header>
+        <nav class="tabs" id="pe-tabs">
+          <span class="tab active" data-tab="basic">基本设置</span>
+          <span class="tab" data-tab="stages">模块</span>
+        </nav>
+        <div id="pe-page-basic">
+        <div class="pipe-edit-grid">
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-2)">
+            流水线名称 *
+            <input type="text" id="p-name" placeholder="如：发布-后端服务">
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-2)">
+            目标机器
+            <select id="p-scope" class="select">
+              <option value="unified">整条流水线统一目标</option>
+              <option value="per-stage">各模块分别指定</option>
+            </select>
+          </label>
+          <label style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-2)">
+            定时 cron（可留空）
+            <input type="text" id="p-schedule" class="input mono" placeholder="0 3 * * *（分 时 日 月 周）" spellcheck="false" autocomplete="off">
+          </label>
+          <div style="display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--text-2)">
+            下次运行预览
+            <div id="p-next-run" class="form-msg" style="padding:6px 0 2px;font-size:12px;line-height:1.5">未设置定时</div>
+          </div>
+        </div>
+        <label class="check" style="margin:2px 0 0">
+          <input type="checkbox" id="p-alert-onfail">
+          <span class="ic-wrap ic-s" data-ic="zap" style="display:inline-flex;color:var(--warning)"></span>
+          失败时产生告警事件
+        </label>
+        <div id="pe-unified" style="display:none;margin:12px 0 4px"></div>
+        <div id="pe-envs" style="display:none;margin:6px 0 4px"></div>
+
+          <h3 class="form-title" style="margin-top:22px">预设参数
+            <span style="font-weight:400;font-size:11.5px;color:var(--text-3)">命令与写文件内容只认这里定义的 {{参数名}}（另有 {{pipeline.name}}）；日期按格式取运行时值，「运行时输入」点运行时手动填写（可填备注，运行时展示给执行人），服务器类按目标机器逐台取值</span>
+          </h3>
+          <div id="p-params"></div>
+          <button type="button" class="btn sm" id="p-param-add"><span class="ic-wrap ic-s" data-ic="plus"></span>添加参数</button>
+
+          <h3 class="form-title" style="margin-top:22px">结果高亮
+            <span style="font-weight:400;font-size:11.5px;color:var(--text-3)">运行结果「集中展示」与历史详情中，命中的关键词 / 正则会高亮并统计出现次数</span>
+          </h3>
+          <div id="p-highlights"></div>
+          <button type="button" class="btn sm" id="p-hl-add"><span class="ic-wrap ic-s" data-ic="plus"></span>添加高亮规则</button>
+        </div>
+
+        <!-- 页二：模块（整页画布） -->
+        <div id="pe-page-stages" style="display:none">
+          <h3 class="form-title" style="border:none;padding-top:2px">模块
+            <span style="font-weight:400;font-size:11.5px;color:var(--text-3)">一列一个模块；模块间串行，模块内多机并行、步骤串行；抓 ⠿ 拖拽换序</span>
+          </h3>
+          <div class="stage-flow" id="p-stages"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 定时任务 ============ -->
+    <section class="page" id="page-schedules">
+      <div class="wrap">
+        <header class="page-head">
+          <div class="page-head-titles">
+            <h1>定时任务</h1>
+          </div>
+        </header>
+        <div id="schedule-list"></div>
+      </div>
+    </section>
+
+    <!-- ============ 告警中心 ============ -->
+    <section class="page" id="page-alerts">
+      <div class="wrap">
+        <header class="page-head">
+          <div class="page-head-titles">
+            <h1>告警中心</h1>
+          </div>
+          <div class="page-head-actions">
+            <button class="btn primary" id="btn-new-rule"><span class="ic-wrap" data-ic="plus"></span>新建规则</button>
+          </div>
+        </header>
+        <nav class="tabs" id="al-tabs">
+          <span class="tab active" data-tab="events">告警事件 <span class="cnt" id="al-cnt-events">0</span></span>
+          <span class="tab" data-tab="rules">巡检规则 <span class="cnt" id="al-cnt-rules">0</span></span>
+          <span class="tab" data-tab="pipes">流水线失败告警 <span class="cnt" id="al-cnt-pipes">0</span></span>
+        </nav>
+        <div id="al-pane-events">
+          <div class="toolbar" id="al-ev-filter" style="margin-bottom:10px">
+            <span class="seg" id="al-ev-seg">
+              <button class="on" data-f="open">未确认</button>
+              <button data-f="acked">已确认</button>
+              <button data-f="all">全部</button>
+            </span>
+            <span style="flex:1"></span>
+            <button class="btn ghost sm" id="btn-clear-events"><span class="ic-wrap ic-s" data-ic="trash"></span>清空全部</button>
+          </div>
+          <div id="alert-events"></div>
+        </div>
+        <div id="al-pane-rules" style="display:none">
+          <div id="alert-rules"></div>
+        </div>
+        <div id="al-pane-pipes" style="display:none">
+          <p class="al-sub" style="margin:0 0 10px">开启后，流水线任何一次运行失败都会在告警中心产生事件</p>
+          <div id="alert-pipes"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 其他工具 ============ -->
+    <section class="page" id="page-tools">
+      <div class="wrap">
+        <header class="page-head">
+          <div class="page-head-titles">
+            <h1>其他工具</h1>
+          </div>
+        </header>
+        <div class="tools-grid" id="tools-grid">
+          <div class="tool-card" id="tool-file-compare" role="button" tabindex="0">
+            <span class="tool-ic ic-holder" data-ic="compare"></span>
+            <div class="tool-body">
+              <div class="tool-name">多机文件对比</div>
+              <div class="tool-desc">同一路径在多台机器上的内容差异，逐行对比找出漂移机器</div>
+            </div>
+            <span class="ic-wrap ic-s tool-go" data-ic="arrow-right"></span>
+          </div>
+          <div class="tool-card" id="tool-sql-compare" role="button" tabindex="0">
+            <span class="tool-ic ic-holder" data-ic="database"></span>
+            <div class="tool-body">
+              <div class="tool-name">SQL 结果对比</div>
+              <div class="tool-desc">两台机器各执行一条查询命令（如 mysql 客户端），对比两侧输出</div>
+            </div>
+            <span class="ic-wrap ic-s tool-go" data-ic="arrow-right"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 设计系统画廊（隐藏页，命令面板可达）============ -->
+    <section class="page" id="page-design">
+      <div class="wrap">
+        <header class="page-head">
+          <div class="page-head-titles">
+            <h1>设计系统</h1>
+            <p class="page-desc">KoalaServer 通用组件与设计令牌总览 · 供开发时对照复用</p>
+          </div>
+        </header>
+        <div id="design-gallery"></div>
+      </div>
+    </section>
+
+  </main>
+</div>

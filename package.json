@@ -1,13 +1,14 @@
 {
-  "name": "server-status-dashboard",
+  "name": "koalaserver",
   "version": "0.1.0",
   "description": "通过 SSH 在远程服务器上执行 shell 脚本并在网页仪表盘实时查看输出",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "engines": {
-    "node": ">=16"
+    "node": ">=18"
   },
   "dependencies": {
     "express": "^4.19.2",

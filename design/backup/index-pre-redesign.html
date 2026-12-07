@@ -1,0 +1,4196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KoalaServer</title>
+<style>
+  :root {
+    --bg: #0f1117; --panel: #171a23; --panel2: #1d2130;
+    --border: #2a2f42; --text: #d4d7e0; --muted: #7a8099;
+    --accent: #4f8cff; --green: #3ecf8e; --red: #ff6b6b; --orange: #f0a132;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font: 14px/1.6 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 22px 20px 60px; }
+
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  header h1 { font-size: 19px; font-weight: 600; margin-right: 6px; }
+  select, input[type=text], input[type=password], input[type=number] {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 7px 10px; font-size: 13px;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  button {
+    padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); cursor: pointer; font-size: 13px;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.primary:hover { filter: brightness(1.1); }
+  button:hover { border-color: var(--accent); }
+  button.mini { padding: 3px 10px; font-size: 12px; }
+  button.danger:hover { border-color: var(--red); color: var(--red); }
+
+  /* ---------- 标签颜色系统：--tc 文字色 / --tc-bg 底色 / --tc-bd 边框色 ---------- */
+  .tagc {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12.5px; padding: 2px 11px; border-radius: 8px; font-weight: 600;
+    color: var(--tc, var(--muted)); background: var(--tc-bg, var(--panel2));
+    border: 1px solid var(--tc-bd, var(--border)); white-space: nowrap;
+    letter-spacing: .2px;
+  }
+  .tagc .x { cursor: pointer; opacity: .65; margin-left: 3px; font-weight: 400; font-size: 12px; }
+  .tagc .x:hover { opacity: 1; color: var(--red); }
+
+  /* ---------- 分组导航：下划线式 tab（与标签胶囊样式区分开）---------- */
+  .group-nav {
+    display: flex; gap: 2px; flex-wrap: wrap;
+    border-bottom: 1px solid var(--border); margin-bottom: 14px;
+  }
+  .g-tab {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 14px 9px; font-size: 13.5px; color: var(--muted);
+    cursor: pointer; user-select: none;
+    border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  .g-tab:hover { color: var(--text); }
+  .g-tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .g-tab .cnt { font-size: 11px; background: var(--panel2); border-radius: 999px; padding: 0 8px; color: var(--muted); }
+  .g-tab.active .cnt { background: rgba(79,140,255,.15); color: var(--accent); }
+
+  /* ---------- 工具栏：标签筛选 ---------- */
+  .toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 20px; }
+  .tb-label { font-size: 12px; color: var(--muted); margin-right: 2px; }
+  .chips-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 13px; padding: 4px 14px; border-radius: 999px; cursor: pointer;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+    user-select: none; white-space: nowrap; transition: all .12s;
+  }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+  .chip.tcol { color: var(--tc); background: var(--tc-bg); border-color: var(--tc-bd); }
+  .chip.tcol:hover { filter: brightness(1.25); }
+  .chip.tcol.active, .chip.all.active {
+    background: var(--tc, var(--accent)); border-color: var(--tc, var(--accent));
+    color: #10131a; font-weight: 700;
+  }
+  .filter-state { font-size: 12px; color: var(--muted); }
+
+  /* ---------- 分组区域与网格 ---------- */
+  .group-section { margin-bottom: 26px; }
+  .group-title {
+    display: flex; align-items: center; gap: 9px; margin-bottom: 10px;
+    font-size: 15px; font-weight: 600;
+  }
+  .group-title::before {
+    content: ''; width: 3px; height: 14px; border-radius: 2px;
+    background: var(--accent); flex-shrink: 0;
+  }
+  .group-title .count { color: var(--muted); font-size: 12px; font-weight: 400; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); gap: 14px; }
+
+  /* ---------- 服务器卡片 ---------- */
+  .srv-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 14px 15px; display: flex; flex-direction: column;
+  }
+  .sc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .sc-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .sc-dot.ok { background: var(--green); box-shadow: 0 0 7px var(--green); }
+  .sc-dot.bad { background: var(--red); }
+  .sc-name { font-weight: 600; font-size: 14px; }
+  .sc-addr { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12px; flex: 1; min-width: 140px; }
+  .sc-badges { display: flex; gap: 5px; flex-wrap: wrap; }
+  /* 星标：可辨但不抢眼——未标灰暗空心，已标柔和琥珀色实心 */
+  .star-btn {
+    background: transparent; border: none; cursor: pointer;
+    font-size: 15px; line-height: 1; padding: 2px 5px; border-radius: 6px;
+    color: var(--muted); opacity: .45; flex-shrink: 0;
+  }
+  .star-btn:hover { opacity: .9; background: var(--panel2); }
+  .star-btn.on { color: #d9a441; opacity: 1; }
+  .mini-tag {
+    font-size: 10.5px; padding: 1px 8px; border-radius: 999px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .sc-cmd-row { display: flex; gap: 8px; margin-top: 11px; }
+  .sc-cmd-row input {
+    flex: 1; min-width: 120px; padding: 8px 11px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+  }
+  .sc-console { margin-top: 10px; }
+  .sc-run-head {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 7px 11px; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 8px 8px 0 0; border-bottom: none;
+  }
+  .sc-run-cmd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; flex: 1; min-width: 160px; word-break: break-all; color: var(--muted); }
+  .badge { font-size: 11px; padding: 1px 10px; border-radius: 999px; font-weight: 600; white-space: nowrap; }
+  .badge.running { background: rgba(79,140,255,.15); color: var(--accent); }
+  .badge.exit0  { background: rgba(62,207,142,.15); color: var(--green); }
+  .badge.exitN  { background: rgba(255,107,107,.15); color: var(--red); }
+  .badge.timeout{ background: rgba(240,161,50,.15); color: var(--orange); }
+  .badge.error  { background: rgba(255,107,107,.15); color: var(--red); }
+  .run-meta { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .out {
+    margin: 0; padding: 11px 13px; max-height: 300px; overflow-y: auto;
+    font: 12px/1.6 ui-monospace, Menlo, Consolas, monospace;
+    white-space: pre-wrap; word-break: break-all;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 0 0 8px 8px;
+  }
+  .out .err { color: var(--red); }
+  .out .sys { color: var(--orange); font-style: italic; }
+
+  /* ANSI 颜色渲染（xterm 16 色板；256/RGB 由渲染器内联样式） */
+  .afg0 { color: #8a8a8a; } .afg1 { color: #cd3131; } .afg2 { color: #0dbc79; } .afg3 { color: #d9d94a; }
+  .afg4 { color: #3b8eea; } .afg5 { color: #bc3fbc; } .afg6 { color: #11a8cd; } .afg7 { color: #e5e5e5; }
+  .afg8 { color: #767676; } .afg9 { color: #f14c4c; } .afg10 { color: #23d18b; } .afg11 { color: #f5f543; }
+  .afg12 { color: #4fc1ff; } .afg13 { color: #d670d6; } .afg14 { color: #29b8db; } .afg15 { color: #ffffff; }
+  .abg0 { background: #3a3a3a; } .abg1 { background: #5c2020; } .abg2 { background: #1d4a35; } .abg3 { background: #55501d; }
+  .abg4 { background: #1e3554; } .abg5 { background: #4d224d; } .abg6 { background: #1a4a58; } .abg7 { background: #4a4a4a; }
+  .abg8 { background: #2e2e2e; } .abg9 { background: #642a2a; } .abg10 { background: #205c41; } .abg11 { background: #5c5a24; }
+  .abg12 { background: #264468; } .abg13 { background: #582a58; } .abg14 { background: #245666; } .abg15 { background: #5a5a5a; }
+  .a-b { font-weight: 700; } .a-i { font-style: italic; } .a-u { text-decoration: underline; }
+
+  /* 多机文件对比：行级 diff */
+  .df-box { border: 1px solid var(--border); border-radius: 8px; margin-top: 6px; background: var(--panel2); max-height: 300px; overflow-y: auto; padding: 6px 0; }
+  .df-line { font: 12px/1.65 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; padding: 0 10px; display: block; }
+  .df-del { background: rgba(255,107,107,.12); color: #ffb0b0; }
+  .df-add { background: rgba(62,207,142,.12); color: #9fe8c6; }
+  .df-same { color: var(--muted); font-size: 11.5px; padding: 1px 10px; display: block; }
+  .fc-sum { font-size: 13px; margin: 8px 0 2px; }
+  .fc-sum b { color: var(--green); }
+  .spin {
+    display: inline-block; width: 10px; height: 10px; vertical-align: -1px;
+    border: 2px solid var(--accent); border-top-color: transparent; border-radius: 50%;
+    animation: rot .8s linear infinite;
+  }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .empty { color: var(--muted); text-align: center; padding: 50px 0; font-size: 13.5px; }
+
+  /* ---------- 左侧功能页导航 ---------- */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar {
+    width: 212px; flex-shrink: 0; background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 18px 10px; display: flex; flex-direction: column; gap: 4px;
+    position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  }
+  .side-brand {
+    font-size: 14.5px; font-weight: 700; padding: 0 10px 14px;
+    border-bottom: 1px solid var(--border); margin-bottom: 12px; white-space: nowrap;
+  }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px; border-radius: 8px; cursor: pointer;
+    color: var(--muted); font-size: 13.5px; user-select: none; white-space: nowrap;
+  }
+  .nav-item:hover { background: var(--panel2); color: var(--text); }
+  .nav-item.active { background: rgba(79,140,255,.14); color: var(--accent); font-weight: 600; }
+  .nav-ic { font-size: 15px; }
+  .nav-badge {
+    margin-left: auto; background: var(--red); color: #fff;
+    font-size: 10.5px; font-weight: 700; border-radius: 999px;
+    padding: 0 7px; line-height: 17px; flex-shrink: 0;
+  }
+  .side-foot {
+    margin-top: auto; padding: 9px 12px; font-size: 12.5px; color: var(--muted);
+    cursor: pointer; border-radius: 8px; user-select: none;
+  }
+  .side-foot:hover { background: var(--panel2); color: var(--text); }
+  .about-body { font-size: 13px; line-height: 1.75; }
+  .about-body h4 { margin: 14px 0 6px; font-size: 13.5px; color: var(--accent); }
+  .about-body h4:first-child { margin-top: 0; }
+  .about-body ul { padding-left: 18px; }
+  .about-body li { margin: 2px 0; }
+  .cl-date { color: var(--green); font-weight: 600; margin: 10px 0 4px; font-size: 13px; }
+  #summary-text {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 13px 15px; font: 12.5px/1.7 ui-monospace, Menlo, monospace;
+    white-space: pre-wrap; word-break: break-all; max-height: 55vh; overflow-y: auto;
+  }
+  .main { flex: 1; min-width: 0; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  @media (max-width: 860px) {
+    .app { flex-direction: column; }
+    .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; overflow-x: auto; padding: 10px; gap: 2px; }
+    .side-brand { border: none; margin: 0; padding: 0 10px 0 2px; }
+    .nav-item { padding: 7px 10px; }
+    .side-foot { display: none; }
+  }
+
+  /* ---------- 弹窗（服务器管理 / 常用命令）---------- */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6);
+    display: none; align-items: flex-start; justify-content: center;
+    padding: 40px 16px; z-index: 100; overflow-y: auto;
+  }
+  .modal-mask.open { display: flex; }
+
+  /* 服务器管理：左右双栏，右侧表单按需扩展 */
+  #srv-modal { transition: max-width .18s ease; }
+  #srv-modal.wide { max-width: 1080px; }
+  .modal-cols { display: flex; gap: 22px; align-items: stretch; }
+  .mc-left { flex: 1; min-width: 0; }
+  .mc-right {
+    width: 430px; flex-shrink: 0;
+    border-left: 1px solid var(--border); padding-left: 22px;
+  }
+  @media (max-width: 900px) {
+    .modal-cols { flex-direction: column; }
+    .mc-right { width: 100%; border-left: none; padding-left: 0; border-top: 1px solid var(--border); padding-top: 16px; }
+  }
+
+  /* 流水线 */
+  .pipe-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px 18px; margin-bottom: 14px;
+  }
+  .pipe-card .pc-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .pipe-card .pc-name { font-weight: 600; font-size: 15px; }
+  .pipe-card .pc-meta { color: var(--muted); font-size: 12px; flex: 1; min-width: 200px; }
+  .pipe-flow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .pipe-flow .pf-node {
+    font-size: 11.5px; padding: 2px 10px; border-radius: 6px;
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+  }
+  .pipe-flow .pf-arrow { color: var(--muted); font-size: 11px; }
+  .pipe-servers { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pipe-servers label {
+    display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px;
+    color: var(--text); background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 4px 10px; cursor: pointer; flex-direction: row;
+  }
+  .pipe-servers label.on { border-color: var(--accent); background: rgba(79,140,255,.12); }
+  /* 目标机器选择子弹窗 */
+  #tp-modal-mask { z-index: 120; } /* 作为子弹窗使用时需盖在宿主弹窗（如告警规则弹窗）之上 */
+  .tp-sec { margin-bottom: 14px; }
+  .tp-label { font-size: 12px; color: var(--muted); margin-bottom: 7px; }
+  .tp-srv-group { margin-bottom: 8px; }
+  .tp-srv-group .mini-tag { margin-right: 6px; }
+  .tp-summary {
+    border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px;
+    font-size: 12.5px; color: var(--muted); line-height: 1.7;
+  }
+  .tp-summary b { color: var(--green); }
+  .stage-tbtn {
+    width: 100%; text-align: left; font-size: 12px; padding: 6px 9px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); white-space: normal; line-height: 1.5;
+  }
+  .stage-tbtn:hover { border-color: var(--accent); }
+
+  /* CI/CD 式模块列编辑器 */
+  .stage-flow { display: flex; gap: 36px; overflow-x: auto; padding: 8px 4px 14px; align-items: flex-start; min-height: 180px; }
+  .stage-col {
+    position: relative; width: 410px; flex-shrink: 0;
+    border: 1px solid var(--border); border-radius: 14px; background: var(--panel2);
+    padding: 15px 16px; display: flex; flex-direction: column; gap: 11px;
+  }
+  .stage-col + .stage-col::before {
+    content: '→'; position: absolute; left: -29px; top: 42px;
+    color: var(--muted); font-size: 21px;
+  }
+  .stage-col.dragging { opacity: .4; border-style: dashed; }
+  .stage-head { display: flex; align-items: center; gap: 8px; }
+  .stage-no { font-size: 12.5px; color: var(--accent); font-weight: 700; white-space: nowrap; }
+  .stage-head input { flex: 1; padding: 8px 11px; font-weight: 700; font-size: 14px; }
+  .stage-grip { cursor: grab; color: var(--muted); font-size: 17px; letter-spacing: -1px; user-select: none; }
+  .stage-grip:active { cursor: grabbing; }
+  .stage-tbox { border-top: 1px dashed var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  #p-stages.unified .stage-tbox { display: none; } /* 统一目标模式下隐藏各模块目标 */
+  .stage-tbtn { font-size: 13px !important; padding: 8px 12px !important; }
+  .stage-steps { border-top: 1px dashed var(--border); padding-top: 10px; display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }
+  .step-card { border: 1px solid var(--border); background: var(--panel); border-radius: 10px; padding: 11px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .step-head { display: flex; align-items: center; gap: 7px; }
+  .step-no { font-size: 11.5px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+  .step-head input { flex: 1; padding: 7px 10px; font-size: 13.5px; font-weight: 600; }
+  .step-card textarea {
+    width: 100%; min-height: 68px; resize: vertical; padding: 9px 11px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); font: 13px/1.6 ui-monospace, Menlo, monospace;
+  }
+  .step-card textarea:focus, .step-card input:focus, .step-card select:focus { outline: none; border-color: var(--accent); }
+  .step-cond { display: grid; grid-template-columns: 150px 1fr; gap: 8px; }
+  .step-cond input, .step-cond select { padding: 7px 10px; font-size: 13px; width: 100%; }
+  /* 步骤类型分段切换（与服务器管理「单个/批量」mode-toggle 同一风格） */
+  .type-seg {
+    display: inline-flex; border: 1px solid var(--border); border-radius: 8px;
+    overflow: hidden; background: var(--panel2); flex-shrink: 0; align-self: flex-start;
+  }
+  .type-seg button {
+    padding: 5px 13px; font-size: 12.5px; cursor: pointer; border: none; border-radius: 0;
+    color: var(--muted); background: transparent; line-height: 1.5;
+  }
+  .type-seg button + button { border-left: 1px solid var(--border); }
+  .type-seg button:hover { color: var(--text); background: transparent; }
+  .type-seg button.on { background: var(--accent); color: #fff; font-weight: 600; }
+  .step-card .sc-filepath {
+    width: 100%; padding: 8px 11px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); font: 13px/1.6 ui-monospace, Menlo, monospace;
+  }
+  .step-card .sc-filepath:focus { outline: none; border-color: var(--accent); }
+  .step-editable {
+    display: flex; align-items: center; gap: 6px; font-size: 12px;
+    color: var(--muted); cursor: pointer; user-select: none;
+  }
+  .step-editable input { accent-color: var(--accent); }
+  .step-editable:hover { color: var(--text); }
+
+  /* 步骤级超时/重试 + 路径浏览 */
+  .step-opts { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .step-opts label { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .step-opts input[type=number] { width: 62px; padding: 4px 6px; font-size: 12px; }
+  .step-opts input[type=checkbox] { accent-color: var(--accent); }
+  .step-opts .disabled-num { opacity: .45; }
+  .fp-row { display: flex; gap: 6px; align-items: center; }
+  .fp-row input { flex: 1; min-width: 0; }
+
+  /* 远程目录浏览器 */
+  .fb-path-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .fb-path-row input { flex: 1; min-width: 0; padding: 8px 11px; font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; }
+  .fb-list { max-height: 46vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--panel2); }
+  .fb-item { display: flex; align-items: center; gap: 8px; padding: 7px 12px; cursor: pointer; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .fb-item:last-child { border-bottom: none; }
+  .fb-item:hover { background: var(--panel); color: var(--accent); }
+  .fb-item .fb-ico { width: 18px; text-align: center; flex-shrink: 0; }
+  .fb-item .fb-sel { margin-left: auto; font-size: 11.5px; color: var(--accent); opacity: 0; }
+  .fb-item:hover .fb-sel { opacity: 1; }
+
+  /* 预设弹窗：记住本次填写 */
+  .ps-remember { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); cursor: pointer; margin-top: 5px; user-select: none; }
+  .ps-remember input { accent-color: var(--accent); }
+
+  /* 执行前可修改预设收集弹窗（点「运行」时先统一确认） */
+  .ps-hint { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; line-height: 1.7; }
+  .ps-item {
+    border: 1px solid var(--border); border-radius: 10px; background: var(--panel2);
+    padding: 10px 12px; margin-bottom: 10px;
+  }
+  .ps-item .ps-label { font-size: 13px; font-weight: 600; margin-bottom: 7px; word-break: break-all; }
+  .ps-item .ps-sub { font-size: 11.5px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .ps-item textarea {
+    width: 100%; resize: vertical; padding: 8px 10px; min-height: 56px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 7px;
+    color: var(--text); font: 12.5px/1.6 ui-monospace, Menlo, monospace;
+  }
+  .ps-item textarea:focus { outline: none; border-color: var(--accent); }
+
+  /* 运行历史 */
+  .rh-row {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 8px; background: var(--panel2); cursor: pointer;
+  }
+  .rh-row:hover { border-color: var(--accent); }
+  .rh-row .rh-time { font-size: 12px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
+  .rh-row .rh-name { font-weight: 600; flex: 1; min-width: 140px; }
+  .rh-row .rh-meta { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .rh-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin: 10px 0 14px; }
+  .rh-table th, .rh-table td { text-align: left; padding: 6px 9px; border-bottom: 1px solid var(--border); word-break: break-all; vertical-align: top; }
+  .rh-table th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .rh-out { margin: 0 0 14px; padding: 10px 12px; max-height: 240px; overflow-y: auto; font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; background: var(--panel2); border: 1px solid var(--border); border-radius: 8px; }
+  .rh-srv-name { font-size: 12.5px; font-weight: 600; margin: 10px 0 4px; }
+  .rh-presets { border: 1px dashed var(--border); border-radius: 8px; padding: 8px 11px; margin-bottom: 12px; font-size: 12.5px; }
+  .rh-presets div { margin: 2px 0; word-break: break-all; }
+  .rh-presets b { color: var(--accent); }
+
+  /* 告警中心 */
+  .al-rule, .al-ev {
+    border: 1px solid var(--border); border-radius: 10px; background: var(--panel2);
+    padding: 10px 13px; margin-bottom: 8px; display: flex; align-items: center;
+    gap: 10px; flex-wrap: wrap;
+  }
+  .al-rule .name, .al-ev .title { font-weight: 600; }
+  .al-ev { cursor: pointer; }
+  .al-ev:hover { border-color: var(--accent); }
+  .al-ev .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
+  .al-ev.open .dot { background: var(--red); box-shadow: 0 0 7px var(--red); }
+  .al-ev.acked { opacity: .6; }
+  .al-ev.acked .title { font-weight: 400; }
+  .al-count {
+    font-size: 11px; background: rgba(255,107,107,.15); color: var(--red);
+    border-radius: 999px; padding: 1px 8px; font-weight: 700; white-space: nowrap;
+  }
+  .al-sub { font-size: 12px; color: var(--muted); }
+  .al-cmd {
+    font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted);
+    flex: 1; min-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .al-pipe-row {
+    display: flex; align-items: center; gap: 10px; padding: 8px 13px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--panel2);
+    margin-bottom: 7px; flex-wrap: wrap; font-size: 13px;
+  }
+  .stage-addstep { border: 1px dashed var(--border); border-radius: 9px; padding: 7px; color: var(--muted); font-size: 13px; cursor: pointer; background: transparent; width: 100%; }
+  .stage-addstep:hover { border-color: var(--accent); color: var(--accent); }
+  .stage-addcol {
+    width: 140px; min-height: 170px; flex-shrink: 0;
+    border: 1px dashed var(--border); border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--muted); cursor: pointer; font-size: 14px; user-select: none;
+  }
+  .stage-addcol:hover { border-color: var(--accent); color: var(--accent); }
+  .nc-tval select { width: 100%; padding: 6px 9px; font-size: 13px; }
+  .tp-derived { opacity: .95; }
+  .tp-derived::after { content: ' ·分组/标签带入'; font-size: 10.5px; color: var(--muted); }
+  .tp-excluded { text-decoration: line-through; opacity: .55; }
+  .tp-excluded::after { content: ' ·已排除'; color: var(--red); }
+  .pn-order { display: flex; gap: 4px; }
+  .pr-server { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; overflow: hidden; }
+  .pr-head { display: flex; align-items: center; gap: 10px; padding: 9px 13px; background: var(--panel2); flex-wrap: wrap; }
+  .pr-head .srv-name { font-weight: 600; }
+  .pr-state { font-size: 12px; }
+  .pr-nodes { display: flex; gap: 5px; flex-wrap: wrap; flex: 1; min-width: 200px; }
+  .pr-node { font-size: 11.5px; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--border); background: var(--panel); color: var(--muted); }
+  .pr-node.running { border-color: var(--accent); color: var(--accent); }
+  .pr-node.ok { border-color: var(--green); color: var(--green); }
+  .pr-node.fail { border-color: var(--red); color: var(--red); background: rgba(255,107,107,.08); }
+  .pr-node.skip { opacity: .45; text-decoration: line-through; }
+  .pr-out { margin: 0; padding: 10px 13px; max-height: 260px; overflow-y: auto; font: 12px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+  .pr-out .hdr { color: var(--accent); }
+  .pr-out .err { color: var(--red); }
+  @media (max-width: 860px) { .pn-row { grid-template-columns: 1fr 1fr; } }
+
+  /* 添加模式切换（单个/批量） */
+  .form-title { display: flex; align-items: center; justify-content: space-between; }
+  .mode-toggle { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .mode-btn { padding: 3px 14px; font-size: 12px; cursor: pointer; color: var(--muted); background: var(--panel2); user-select: none; }
+  .mode-btn.active { background: var(--accent); color: #fff; font-weight: 600; }
+
+  /* 批量添加行 */
+  .batch-rows { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; max-height: 260px; overflow-y: auto; }
+  .batch-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
+  .batch-row input { width: 100%; padding: 8px 10px; }
+  .batch-tools { display: flex; gap: 8px; align-items: center; margin: 8px 0; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
+  .batch-tools input[type=number] { width: 72px; }
+
+  /* 常用命令：整行可点，单击复制 / 双击编辑 */
+  .cmd-row {
+    display: flex; align-items: center; gap: 10px; justify-content: space-between;
+    padding: 9px 12px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 7px;
+    background: var(--panel2); cursor: pointer; user-select: none; transition: border-color .12s, background .12s;
+  }
+  .cmd-row:hover { border-color: var(--accent); }
+  .cmd-row.copied { border-color: var(--green); background: rgba(62,207,142,.08); }
+  .cmd-text {
+    flex: 1; min-width: 100px; font-family: ui-monospace, Menlo, monospace;
+    font-size: 12.5px; word-break: break-all; color: var(--text);
+  }
+  .cmd-fb { font-size: 11.5px; color: var(--green); white-space: nowrap; }
+  .cmd-hint { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .import-hint {
+    font-size: 12.5px; color: var(--muted); line-height: 1.8;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 13px; margin-bottom: 14px;
+  }
+  .import-hint b { color: var(--text); }
+
+  /* 远程文件编辑 */
+  .file-path-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .file-path-row input {
+    flex: 1; padding: 8px 11px;
+    font-family: ui-monospace, Menlo, monospace; font-size: 12.5px;
+  }
+  #file-content {
+    width: 100%; min-height: 320px; max-height: 55vh; resize: vertical;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 12px 14px;
+    font: 12.5px/1.6 ui-monospace, Menlo, Consolas, monospace;
+    white-space: pre; overflow: auto;
+  }
+  #file-content:focus { outline: none; border-color: var(--accent); }
+  .file-hint { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    width: 100%; max-width: 660px; padding: 22px;
+  }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .modal-head h2 { font-size: 16px; }
+  .srv-row {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+    margin-bottom: 8px; background: var(--panel2);
+  }
+  .srv-row .srv-name { font-weight: 600; }
+  .srv-row .srv-addr { color: var(--muted); font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; flex: 1; min-width: 150px; }
+  .test-result { font-size: 12px; width: 100%; }
+  .test-result.ok { color: var(--green); }
+  .test-result.bad { color: var(--red); }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .form-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+  .form-grid label.wide { grid-column: 1 / -1; }
+  .form-grid input, .form-grid select { width: 100%; padding: 8px 10px; }
+  .form-actions { margin-top: 14px; display: flex; gap: 10px; align-items: center; }
+  .form-msg { font-size: 12.5px; }
+  .form-msg.ok { color: var(--green); }
+  .form-msg.bad { color: var(--red); }
+  h3.form-title { font-size: 14px; margin: 18px 0 4px; border-top: 1px solid var(--border); padding-top: 16px; }
+
+  /* ---------- 可视化标签输入器（联想 + 彩色小片） ---------- */
+  .tag-box {
+    position: relative; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 8px; cursor: text;
+  }
+  .tag-box:focus-within { border-color: var(--accent); }
+  .tag-box input {
+    flex: 1; min-width: 130px; background: transparent; border: none;
+    color: var(--text); font-size: 13px; padding: 3px 2px;
+  }
+  .tag-box input:focus { outline: none; }
+  .tag-suggest {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 10;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 8px;
+    max-height: 200px; overflow-y: auto; display: none;
+    box-shadow: 0 8px 24px rgba(0,0,0,.45);
+  }
+  .tag-suggest.open { display: block; }
+  .tag-suggest .sg-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 11px;
+    font-size: 12.5px; cursor: pointer; color: var(--text);
+  }
+  .tag-suggest .sg-item:hover, .tag-suggest .sg-item.hl { background: var(--panel2); }
+  .tag-suggest .sg-new { color: var(--muted); font-size: 11.5px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="side-brand">🐨 KoalaServer</div>
+    <nav class="side-nav" id="side-nav"></nav>
+    <div class="side-foot" id="btn-about" title="应用说明与修改记录">ℹ️ About</div>
+  </aside>
+  <main class="main">
+    <section class="page active" id="page-dashboard">
+      <div class="wrap">
+        <header>
+          <span class="filter-state" id="global-state"></span>
+        </header>
+
+  <nav class="group-nav" id="group-nav"></nav>
+
+  <div class="toolbar">
+    <span class="tb-label">标签</span>
+    <span class="chips-row" id="tag-chips"></span>
+    <button id="btn-clear-filter" style="display:none">✕ 清除筛选</button>
+    <span style="flex:1"></span>
+    <button id="btn-export">📤 导出服务器信息</button>
+    <button id="btn-import">📥 导入配置</button>
+    <button id="btn-compare">📄 文件对比</button>
+    <button id="btn-backup">📦 备份</button>
+    <button id="btn-commands">⚡ 常用命令</button>
+    <button id="btn-manage">⚙ 服务器管理</button>
+  </div>
+
+  <div id="dashboard"></div>
+  <div class="empty" id="empty" style="display:none">
+    还没有服务器，点击右上角「⚙ 服务器管理」添加
+  </div>
+      </div>
+    </section>
+    <!-- 流水线页 -->
+    <section class="page" id="page-pipeline">
+      <div class="wrap">
+        <header style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+          <h1 style="font-size:19px">🧵 流水线</h1>
+          <span style="flex:1"></span>
+          <button class="primary" id="btn-new-pipe">＋ 新建流水线</button>
+          <button id="btn-refresh-pipes">⟳ 刷新</button>
+        </header>
+        <div id="pipe-list"></div>
+      </div>
+    </section>
+    <!-- 流水线编辑页（整页视图） -->
+    <section class="page" id="page-pipe-edit">
+      <div class="wrap" style="max-width:none">
+        <header style="display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">
+          <button id="pe-back">← 返回</button>
+          <h1 id="pipe-title" style="font-size:19px">➕ 新建流水线</h1>
+          <span style="flex:1"></span>
+          <span class="form-msg" id="p-msg"></span>
+          <button type="button" class="primary" id="p-save">保存</button>
+        </header>
+        <div class="form-grid" style="max-width:940px;grid-template-columns:1fr 250px;align-items:end">
+          <label>流水线名称 *
+            <input type="text" id="p-name" placeholder="如：发布-后端服务">
+          </label>
+          <label>目标模式
+            <select id="p-scope">
+              <option value="unified">整条流水线统一目标</option>
+              <option value="per-stage">各模块分别指定</option>
+            </select>
+          </label>
+          <label>定时 cron（可留空）
+            <input type="text" id="p-schedule" placeholder="如：0 3 * * * = 每天 3:00（分 时 日 月 周）" spellcheck="false" autocomplete="off">
+          </label>
+          <label>下次运行预览
+            <div id="p-next-run" class="form-msg" style="padding:8px 0 2px;font-size:12px;line-height:1.5">未设置定时</div>
+          </label>
+          <label class="wide step-editable" style="margin-top:2px">
+            <input type="checkbox" id="p-alert-onfail">
+            ⚡ 失败时产生告警事件（在「告警中心」形成未确认事件，不发外部通知）
+          </label>
+        </div>
+        <div id="pe-unified" style="display:none;margin:12px 0 4px"></div>
+        <h3 class="form-title" style="margin:18px 0 8px">模块（一列一个模块：目标机器 + 若干步骤；模块间串行，模块内多机并行、步骤串行；抓 ⠿ 拖拽换序）</h3>
+        <div class="stage-flow" id="p-stages"></div>
+      </div>
+    </section>
+    <!-- 定时任务页（聚合视图：流水线 cron + 告警规则检查频率，不另建定时体系） -->
+    <section class="page" id="page-schedules">
+      <div class="wrap">
+        <header style="display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">
+          <h1 style="font-size:19px">⏰ 定时任务</h1>
+          <span class="al-sub">所有配了定时的项：流水线（cron 到点执行）与告警规则（按频率巡检），按下次运行排序</span>
+        </header>
+        <div id="schedule-list"></div>
+      </div>
+    </section>
+
+    <!-- 告警中心页 -->
+    <section class="page" id="page-alerts">
+      <div class="wrap">
+        <header style="display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap">
+          <h1 style="font-size:19px">🔔 告警中心</h1>
+          <span class="al-sub">点开事件详情即视为确认；同源异常聚合计数不刷行</span>
+          <span style="flex:1"></span>
+          <button class="primary" id="btn-new-rule">＋ 新建告警规则</button>
+        </header>
+        <h3 class="form-title" style="margin-top:0">📡 告警规则（定时检查，异常即产生事件；不满足「正常条件」就算异常）</h3>
+        <div id="alert-rules"></div>
+        <h3 class="form-title">⚡ 流水线失败告警（流水线编辑器或此处均可开关）</h3>
+        <div id="alert-pipes"></div>
+        <h3 class="form-title">🚨 告警事件（未确认在前，点行查看详情并确认）</h3>
+        <div id="alert-events"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- 服务器管理弹窗（左：服务器列表；右：新增/编辑表单，点新增时扩展） -->
+<div id="modal-mask" class="modal-mask">
+  <div class="modal" id="srv-modal">
+    <div class="modal-cols">
+      <!-- 左栏：已有服务器 -->
+      <div class="mc-left">
+        <div class="modal-head">
+          <h2>⚙ 服务器管理</h2>
+          <button id="modal-close" class="mini">✕ 关闭</button>
+        </div>
+        <button type="button" class="primary" id="btn-new-server" style="width:100%;margin-bottom:12px">＋ 新增服务器</button>
+        <div id="srv-rows"></div>
+      </div>
+
+      <!-- 右栏：新增 / 编辑 / 复制表单（默认收起，点新增/编辑/复制时展开） -->
+      <div class="mc-right" id="form-pane" style="display:none">
+        <h3 class="form-title" id="form-title"><span id="form-title-text">➕ 添加服务器</span>
+          <span class="mode-toggle" id="mode-toggle">
+            <span class="mode-btn active" id="mode-single">单个</span>
+            <span class="mode-btn" id="mode-batch">批量</span>
+          </span>
+        </h3>
+        <form id="srv-form">
+          <div class="form-grid">
+            <label>名称（可选）
+              <input type="text" id="f-name" placeholder="如：生产-web1">
+            </label>
+            <label>分组（可选，输入联想已有分组）
+              <input type="text" id="f-group" placeholder="如：生产环境" list="group-list">
+              <datalist id="group-list"></datalist>
+            </label>
+            <label>主机地址 *
+              <input type="text" id="f-host" placeholder="IP 或域名" required>
+            </label>
+            <label>SSH 端口
+              <input type="number" id="f-port" value="22" min="1" max="65535">
+            </label>
+            <label>用户名 *
+              <input type="text" id="f-username" value="root" required>
+            </label>
+            <label>标签
+              <div class="tag-box" id="tag-box">
+                <input type="text" id="f-tags-input" placeholder="输入联想已有标签，回车添加" autocomplete="off">
+              </div>
+            </label>
+            <label class="wide">认证方式
+              <select id="f-auth">
+                <option value="password">用户名 + 密码</option>
+                <option value="key">SSH 私钥文件</option>
+              </select>
+            </label>
+            <label class="wide" id="row-password">密码 *
+              <input type="password" id="f-password" placeholder="AES 加密保存；留空=不填（复制/编辑时留空=沿用原密码）" autocomplete="new-password">
+            </label>
+            <label class="wide" id="row-key" style="display:none">私钥路径（本机路径，支持 ~）
+              <input type="text" id="f-key" placeholder="~/.ssh/id_ed25519" value="~/.ssh/id_ed25519">
+            </label>
+            <label class="wide">脚本目录（服务器上的路径，用于命令快捷补全，可留空）
+              <input type="text" id="f-scripts-dir" placeholder="/root/scripts" value="/root/scripts">
+            </label>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="primary" id="btn-submit">添加</button>
+            <button type="button" id="btn-cancel-edit" style="display:none">收起表单</button>
+            <span class="form-msg" id="form-msg"></span>
+          </div>
+        </form>
+
+        <!-- 批量添加面板 -->
+        <div id="batch-panel" style="display:none">
+          <div class="form-grid">
+            <label>用户名 *
+              <input type="text" id="b-username" value="root">
+            </label>
+            <label>SSH 端口
+              <input type="number" id="b-port" value="22" min="1" max="65535">
+            </label>
+            <label class="wide">认证方式（全部机器共用）
+              <select id="b-auth">
+                <option value="password">用户名 + 密码</option>
+                <option value="key">SSH 私钥文件</option>
+              </select>
+            </label>
+            <label class="wide" id="b-row-password">密码（全部机器共用）*
+              <input type="password" id="b-password" placeholder="共用密码，AES 加密保存" autocomplete="new-password">
+            </label>
+            <label class="wide" id="b-row-key" style="display:none">私钥路径（全部机器共用，支持 ~）
+              <input type="text" id="b-key" value="~/.ssh/id_ed25519">
+            </label>
+            <label>分组（共用，可选）
+              <input type="text" id="b-group" placeholder="如：生产环境" list="group-list">
+            </label>
+            <label>标签（共用，逗号分隔）
+              <input type="text" id="b-tags" placeholder="如：web, 数据库">
+            </label>
+            <label class="wide">脚本目录（共用，可留空）
+              <input type="text" id="b-scripts-dir" value="/root/scripts">
+            </label>
+          </div>
+          <div class="batch-tools">
+            <span>机器列表（填一行后可复制多行，名称/IP 尾号数字自动 +1）</span>
+            <span style="flex:1"></span>
+            <button type="button" class="mini" id="b-add-row">＋ 加一行</button>
+            <input type="number" id="b-count" value="3" min="1" max="50" title="复制份数">
+            <button type="button" class="mini" id="b-copy">⧉ 复制末行</button>
+          </div>
+          <div class="batch-rows" id="batch-rows"></div>
+          <div class="form-actions">
+            <button type="button" class="primary" id="b-submit">全部添加</button>
+            <span class="form-msg" id="b-msg"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 常用命令弹窗 -->
+<div class="modal-mask" id="cmd-modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>⚡ 常用命令</h2>
+      <button id="cmd-modal-close" class="mini">✕ 关闭</button>
+    </div>
+    <div class="cmd-hint">单击命令直接复制 · 双击进入编辑</div>
+    <div id="cmd-list"></div>
+    <form id="cmd-form">
+      <div class="form-grid">
+        <label class="wide">命令 *
+          <input type="text" id="c-cmd" placeholder="如：df -h" required style="font-family:ui-monospace,Menlo,monospace">
+        </label>
+      </div>
+      <div class="form-actions">
+        <button type="submit" class="primary" id="c-submit">添加</button>
+        <button type="button" id="c-delete" style="display:none">🗑 删除</button>
+        <button type="button" id="c-cancel-edit" style="display:none">取消编辑</button>
+        <span class="form-msg" id="c-msg"></span>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- 导入配置弹窗 -->
+<div class="modal-mask" id="import-modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>📥 导入配置</h2>
+      <button id="import-close" class="mini">✕ 关闭</button>
+    </div>
+    <div class="import-hint">
+      选择由「📤 导出服务器信息」生成的 Excel 文件（.xlsx）。<br>
+      · 密码列：导出文件里是 <b>******</b> 星号占位——需要带密码导入时，把星号改成真实密码即可；留星号或空白表示不填密码（此时需填私钥路径）<br>
+      · 与现有服务器 <b>主机+端口+用户名</b> 完全相同的行仍会导入，名称自动加「重复」前缀
+    </div>
+    <input type="file" id="import-file" accept=".xlsx,.xls" style="margin-bottom:10px">
+    <div class="form-actions">
+      <span class="form-msg" id="import-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- About 弹窗 -->
+<div class="modal-mask" id="about-modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h2>🐨 KoalaServer</h2>
+      <button id="about-close" class="mini">✕ 关闭</button>
+    </div>
+    <div class="about-body">
+      <h4>这是什么</h4>
+      KoalaServer —— 本地运行的 SSH 服务器运维仪表盘。浏览器 → Node.js(Express) → SSH(ssh2) 连接你的服务器，
+      在网页上对每台机器执行任意命令并实时查看流式输出。服务器端无需安装任何组件。
+      <h4>数据存放</h4>
+      所有需要保存的数据都在本机 <b>./data/</b> 目录，与代码分离——升级时只替换代码，data/ 原样保留：
+      <ul>
+        <li><b>config.json</b> —— 全局设置（监听地址/端口、超时等）</li>
+        <li><b>servers.json</b> —— 服务器列表（AES-256-GCM 加密，含密码/密钥路径）</li>
+        <li><b>quick-commands.json</b> —— 常用命令</li>
+        <li><b>command-history.json</b> —— 每台机器最近 5 条命令历史</li>
+      </ul>
+      <h4>安全提醒</h4>
+      仪表盘默认仅监听 127.0.0.1，不要裸暴露公网；命令框为任意命令执行，注意使用范围。
+      <h4>修改记录</h4>
+      <div class="cl-date">2026-12-04</div>
+      <ul>
+        <li>多机文件对比（配置漂移检测）：工具栏「📄 文件对比」选多台机器 + 同一远端路径，内容相同的多数派作为基准，漂移机器对基准展示行级 diff（红删绿增，长段一致折叠）</li>
+        <li>输出 ANSI 颜色正确渲染：服务器卡片控制台、流水线运行弹窗、运行历史详情三处均支持（16 色 / 256 色 / RGB / 加粗斜体下划线；光标类转义清除，跨流式分块安全）</li>
+        <li>删除 5 个待实现占位页（下发日志确认 / 执行 XHX SQL / 查看 Crontab 日志 / 数据库状态监测 / CPU 等指标）及其导航入口：这些场景统一用「流水线 + 定时 + 告警规则」实现；数据库巡检告警等规则从告警中心配置</li>
+        <li>新增「⏰ 定时任务」页：聚合展示流水线 cron 与告警规则检查频率（含下次运行时间、停用状态、编辑跳转），纯视图不另建定时体系</li>
+        <li>流水线运行历史补齐：保留条数 50 → 200，每机输出尾部 4KB → 8KB，历史列表标注手动/定时触发</li>
+        <li>告警中心（站内）：流水线可勾「失败时产生告警事件」；独立告警规则=目标机器×检查命令×正常条件×频率，定时检查复用执行底座；同源异常聚合计数、恢复自动标记；侧边栏红点显示未确认数，点开详情即确认；数据库监测页预留巡检告警配置入口</li>
+        <li>服务器星标：卡片与服务器管理列表均可 ☆/★ 标记常用机器，随 servers.json 一起加密保存</li>
+        <li>变量模板：命令与写文件内容支持 {{server.ip}} / {{server.name}} / {{server.id}} / {{server.group}} / {{date}} / {{time}} / {{pipeline.name}}，执行前按目标机器逐台替换（预设值也参与）；未识别的占位符原样保留</li>
+        <li>定时流水线：编辑器填 cron（如 0 3 * * *）+ 下次运行预览；调度无人值守按默认值执行、跳过预设收集；流水线运行中则本次调度跳过并记历史</li>
+        <li>预设记住上次填写：运行弹窗命令步骤可勾「记住本次填写」，下次预填优先用上次（按流水线存本机；写文件步骤不保留）</li>
+        <li>远程目录浏览：写文件步骤与远程文件编辑可 📁 点选路径（SFTP 列目录，用完即关）</li>
+        <li>步骤级超时与失败重试：默认不启用；勾选并指定后生效，重试过程实时显示，历史标注「第 n 次尝试」</li>
+        <li>一键备份：工具栏「📦 备份」导出/导入流水线、常用命令、全局配置 JSON；服务器连接信息默认不含（可选带加密块，密钥不一致时导入会跳过）</li>
+        <li>运行历史与审计：每次运行（含中止/失败）自动落档最近 50 次，流水线卡片「🕘 历史」可查每步结果、本次预设快照与各机输出尾部，支持删除/清空</li>
+        <li>运行弹窗新增「⏹ 停止」按钮：真正终止远端正在执行的命令并跳过后续步骤（关弹窗同样中止）；同一流水线同时只允许一个运行实例，运行期间运行按钮置灰，防误双击重复执行</li>
+        <li>安全加固：支持环境变量 DASH_TOKEN 访问令牌（页面与 API 统一校验，首次可用 ?token= 进入）；监听非本机地址时启动醒目警告；数据文件写入串行化避免并发覆盖</li>
+        <li>流水线步骤支持标记「执行前可修改预设」：点「运行」时先统一收集所有标记步骤的预设（命令确认/修改默认值、写文件填写覆盖内容），确认后按该版本一次跑完，运行中不再暂停等待输入</li>
+        <li>流水线新增「写文件」步骤类型：配置目标文件路径与默认内容，执行时整篇覆盖写入（SFTP 协议级写入，可新建文件、保持原权限）；步骤类型切换控件为分段式按钮</li>
+        <li>流水线改为 CI/CD 式编辑器：模块（列，含目标机器：指定服务器/按标签/按分组）内可添加多个步骤，模块间串行、模块内多机并行步骤串行，列可拖拽换序</li>
+        <li>流水线编辑升级为整页视图；目标机器改为子弹窗灵活选择（多分组 ∪ 多标签 ∪ 手选机器，取并集，勾选分组/标签时机器自动亮起）；模块内步骤支持拖拽排序</li>
+        <li>模块/步骤尺寸放大；新增目标模式：整条流水线统一目标（顶部选一次）或各模块分别指定</li>
+        <li>目标选择支持排除：勾选分组/标签后可单独取消个别机器；应用更名 KoalaServer</li>
+      </ul>
+      <div class="cl-date">2026-12-03</div>
+      <ul>
+        <li>初版：多服务器 SSH 仪表盘、通用命令框、流式输出、AES 加密存储服务器凭据</li>
+        <li>分组 tab + 彩色标签筛选 + 标签联想输入；服务器批量添加（行复制、IP 尾号自增）；常用命令面板；每机最近 5 条命令历史（↑↓）；修复 SFTP 通道泄漏</li>
+        <li>左侧功能页导航（下发日志确认 / XHX SQL / Crontab 日志 / 数据库监测 / 指标 / 告警，待实现）</li>
+        <li>数据统一收进 data/ 目录；常用命令与命令历史改为后端文件保存；新增 About</li>
+        <li>导出服务器信息为 Excel（含分组/标签等全部还原信息，密码仅星号占位）；导入配置可从 Excel 还原，重复服务器自动加「重复」前缀</li>
+        <li>服务器卡片新增 📝 远程文件编辑：SFTP 读取/直接覆盖写入并保持权限，支持新建文件</li>
+        <li>连接改为按需使用：移除自动巡检与全局刷新按钮，卡片单独 🔌 测试连接；执行/编辑结果即时反映到状态灯；空闲 10 分钟自动断开连接</li>
+        <li>标签样式优化：去掉 # 前缀、字号加大、配色改色板顺序取色提升区分度</li>
+        <li>服务器管理改为左右双栏：左侧服务器列表，点新增/编辑/复制时右侧展开表单；支持复制已有服务器信息改后另存</li>
+        <li>新增流水线：多服务器并行、节点串行，支持五种节点成功条件（执行完即续 / exit 0 / 输出包含 / 输出等于 / 自定义判断命令），失败标红并跳过后续</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- 远程文件编辑弹窗 -->
+<div class="modal-mask" id="file-modal-mask">
+  <div class="modal" style="max-width:880px">
+    <div class="modal-head">
+      <h2 id="file-title">📝 编辑服务器文件</h2>
+      <button id="file-close" class="mini">✕ 关闭</button>
+    </div>
+    <div class="file-path-row">
+      <input type="text" id="file-path" placeholder="文件绝对路径，如 /root/scripts/hello.sh" spellcheck="false" autocomplete="off">
+      <button type="button" id="file-browse" title="浏览远程目录选择文件">📁</button>
+      <button type="button" class="primary" id="file-load">读取</button>
+    </div>
+    <textarea id="file-content" spellcheck="false" wrap="off" placeholder="读取文件后在此编辑（改几行或整篇覆盖均可）；也可以直接输入内容后保存——文件不存在时会新建"></textarea>
+    <div class="file-hint">本编辑器按 UTF-8 读取与覆盖保存；非 UTF-8 文件（如部分 GBK 配置）会显示乱码，保存后原编码内容无法还原。</div>
+    <div class="form-actions">
+      <button type="button" class="primary" id="file-save">💾 保存（覆盖写入）</button>
+      <span class="form-msg" id="file-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 目标机器选择子弹窗 -->
+<div class="modal-mask" id="tp-modal-mask">
+  <div class="modal" style="max-width:760px">
+    <div class="modal-head">
+      <h2 id="tp-title">🖥️ 选择目标机器</h2>
+      <button id="tp-cancel" class="mini">✕ 取消</button>
+    </div>
+    <div class="tp-sec">
+      <div class="tp-label">按分组（可多选，选中分组下的全部机器）</div>
+      <div class="pipe-servers" id="tp-groups"></div>
+    </div>
+    <div class="tp-sec">
+      <div class="tp-label">按标签（可多选，与分组取并集）</div>
+      <div class="pipe-servers" id="tp-tags"></div>
+    </div>
+    <div class="tp-sec">
+      <div class="tp-label">指定机器（在分组基础上补选/勾选个别机器）</div>
+      <div id="tp-servers"></div>
+    </div>
+    <div class="tp-summary" id="tp-summary"></div>
+    <div class="form-actions">
+      <button type="button" class="mini" id="tp-clear">清空选择</button>
+      <span style="flex:1"></span>
+      <button type="button" id="tp-ok" class="primary">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 流水线运行弹窗 -->
+<div class="modal-mask" id="pipe-run-modal-mask">
+  <div class="modal" style="max-width:960px">
+    <div class="modal-head">
+      <h2 id="pr-title">▶ 运行流水线</h2>
+      <button id="pr-stop" class="mini danger" style="display:none">⏹ 停止</button>
+      <button id="pr-close" class="mini">✕ 关闭</button>
+    </div>
+    <div id="pr-body"></div>
+  </div>
+</div>
+
+<!-- 执行前可修改预设收集弹窗（点「运行」时先统一确认，之后一次跑完） -->
+<div class="modal-mask" id="ps-modal-mask">
+  <div class="modal" style="max-width:760px">
+    <div class="modal-head">
+      <h2 id="ps-title">✏️ 执行前可修改预设</h2>
+      <button id="ps-cancel" class="mini">✕ 取消</button>
+    </div>
+    <div class="ps-hint">以下步骤勾选了「执行前可修改预设」。请先确认或填写，点「按此版本运行」后开始执行，
+      运行过程中不会再暂停询问。</div>
+    <div id="ps-items"></div>
+    <div class="form-actions">
+      <button type="button" id="ps-run" class="primary">▶ 按此版本运行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 运行历史弹窗 -->
+<div class="modal-mask" id="rh-modal-mask">
+  <div class="modal" style="max-width:880px">
+    <div class="modal-head">
+      <h2 id="rh-title">🕘 运行历史</h2>
+      <button id="rh-close" class="mini">✕ 关闭</button>
+    </div>
+    <div id="rh-body"></div>
+  </div>
+</div>
+
+<!-- 远程目录浏览器弹窗 -->
+<div class="modal-mask" id="fb-modal-mask">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-head">
+      <h2 id="fb-title">📁 选择远程文件</h2>
+      <button id="fb-cancel" class="mini">✕ 取消</button>
+    </div>
+    <div class="fb-path-row">
+      <button type="button" id="fb-up" title="上一级">⬆</button>
+      <input type="text" id="fb-path" placeholder="/（当前目录，可改写后回车前往）" spellcheck="false" autocomplete="off">
+      <button type="button" id="fb-go" class="primary mini">前往</button>
+    </div>
+    <div id="fb-list" class="fb-list"></div>
+    <div class="form-msg" id="fb-msg" style="margin-top:8px;font-size:12px">点击 📁 进入目录，点击文件名选用；也可直接改路径前往。</div>
+  </div>
+</div>
+
+<!-- 备份 / 恢复弹窗 -->
+<div class="modal-mask" id="bk-modal-mask">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-head">
+      <h2>📦 备份与恢复</h2>
+      <button id="bk-close" class="mini">✕ 关闭</button>
+    </div>
+    <div class="import-hint">
+      导出内容：流水线、常用命令、全局配置（JSON）。<br>
+      · <b>服务器连接信息默认不含</b>；如需迁移可勾选「包含服务器（加密块）」——它只在
+      <b>DASH_ENC_KEY 与导出实例一致</b>时才能还原，否则导入时会跳过这些条目<br>
+      · 导入按 id 合并：同 id 的流水线/常用命令会被<b>覆盖</b>，配置只套用已知键
+    </div>
+    <label class="step-editable" style="margin-bottom:10px">
+      <input type="checkbox" id="bk-include-servers">
+      包含服务器（AES 加密块，密码仍不会以明文出现）
+    </label>
+    <div class="form-actions">
+      <button type="button" id="bk-export" class="primary">📤 导出配置 JSON</button>
+    </div>
+    <h3 class="form-title">恢复</h3>
+    <input type="file" id="bk-file" accept=".json" style="margin:6px 0 10px">
+    <div class="form-actions">
+      <button type="button" id="bk-import">📥 导入配置</button>
+      <span class="form-msg" id="bk-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 多机文件对比弹窗 -->
+<div class="modal-mask" id="fc-modal-mask">
+  <div class="modal" style="max-width:980px">
+    <div class="modal-head">
+      <h2>📄 多机文件对比</h2>
+      <button id="fc-close" class="mini">✕ 关闭</button>
+    </div>
+    <div class="fb-path-row">
+      <input type="text" id="fc-path" placeholder="要对比的文件绝对路径，如 /etc/my.cnf" spellcheck="false" autocomplete="off">
+      <button type="button" id="fc-browse" title="浏览远程目录选择文件（用第一台勾选的机器）">📁</button>
+      <button type="button" class="primary" id="fc-run">对比</button>
+    </div>
+    <div class="tp-label" style="margin:6px 0">选择参与对比的机器（内容相同的多数派作为基准，其余视为漂移）</div>
+    <div id="fc-servers" class="pipe-servers" style="max-height:170px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;padding:8px"></div>
+    <div id="fc-result" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- 告警规则编辑弹窗 -->
+<div class="modal-mask" id="ar-modal-mask">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-head">
+      <h2 id="ar-title">➕ 新建告警规则</h2>
+      <button id="ar-cancel" class="mini">✕ 取消</button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <label class="wide">规则名称 *
+        <input type="text" id="ar-name" placeholder="如：数据库可连巡检">
+      </label>
+      <label class="wide">目标机器（在这些机器上检查）
+        <div id="ar-target"></div>
+      </label>
+      <label class="wide">检查命令（SSH 执行，支持 {{server.ip}} / {{date}} 等变量）
+        <textarea id="ar-command" style="min-height:64px" spellcheck="false" placeholder="如：mysqladmin --host=127.0.0.1 ping"></textarea>
+      </label>
+      <label class="wide">正常条件（不满足即告警）
+        <span class="step-cond">
+          <select id="ar-cond-sel">
+            <option value="exit0">命令成功(exit 0)</option>
+            <option value="contains">输出包含</option>
+            <option value="equals">输出等于</option>
+            <option value="any">执行完成即正常</option>
+          </select>
+          <input type="text" id="ar-cond-val" spellcheck="false" placeholder="判断内容">
+        </span>
+      </label>
+      <label>检查频率（每 N 分钟）
+        <input type="number" id="ar-interval" min="1" max="1440" value="5">
+      </label>
+      <label>静默期（分钟，预留通知用）
+        <input type="number" id="ar-silence" min="0" max="1440" value="30" title="站内事件不受静默期限制；此值预留给将来接入外部通知时使用">
+      </label>
+      <label class="wide step-editable" style="margin-top:2px">
+        <input type="checkbox" id="ar-enabled" checked> 启用（停用后不再定时检查，规则保留）
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="button" id="ar-save" class="primary">保存</button>
+      <span class="form-msg" id="ar-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 告警事件详情弹窗 -->
+<div class="modal-mask" id="ae-modal-mask">
+  <div class="modal" style="max-width:680px">
+    <div class="modal-head">
+      <h2 id="ae-title">🚨 告警事件</h2>
+      <button id="ae-close" class="mini">✕ 关闭</button>
+    </div>
+    <div id="ae-meta" class="al-sub" style="margin-bottom:10px;line-height:1.9;white-space:pre-line"></div>
+    <pre id="ae-detail" class="rh-out" style="max-height:40vh"></pre>
+    <div class="form-actions">
+      <button type="button" id="ae-del" class="mini danger">🗑 删除这条</button>
+      <span style="flex:1"></span>
+      <span class="form-msg" id="ae-msg"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+
+// 访问令牌（后端设置 DASH_TOKEN 时生效）：支持 http://host:port/?token=xxx 首次进入，
+// 之后存 localStorage 并给所有 fetch 统一带上 x-dash-token 头
+(function () {
+  const m = location.search.match(/[?&]token=([^&]+)/);
+  if (m) {
+    try { localStorage.setItem('dash-token', decodeURIComponent(m[1])); } catch (_) {}
+    history.replaceState(null, '', location.pathname + location.hash);
+  }
+  const token = localStorage.getItem('dash-token');
+  if (!token) return;
+  const origFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    init = init || {};
+    const h = new Headers(init.headers || {});
+    if (!h.has('x-dash-token')) h.set('x-dash-token', token);
+    init.headers = h;
+    return origFetch(input, init);
+  };
+})();
+
+// ---------------- ANSI 转义渲染 ----------------
+// 远端带颜色输出（ls --color、mysql 表格等）渲染成带样式的 DOM：
+// 支持 SGR 16 色 / 256 色 / RGB、加粗斜体下划线；光标移动类序列清除。
+// 流式分块安全：跨 chunk 的不完整转义序列留在缓冲，到齐再处理。
+const ANSI_PALETTE = [
+  '#8a8a8a', '#cd3131', '#0dbc79', '#d9d94a', '#3b8eea', '#bc3fbc', '#11a8cd', '#e5e5e5',
+  '#767676', '#f14c4c', '#23d18b', '#f5f543', '#4fc1ff', '#d670d6', '#29b8db', '#ffffff',
+];
+function ansi256Color(n) {
+  if (n < 16) return ANSI_PALETTE[n];
+  if (n < 232) { // 6×6×6 色立方
+    const v = [0, 95, 135, 175, 215, 255];
+    const i = n - 16;
+    return `rgb(${v[Math.floor(i / 36)]},${v[Math.floor(i / 6) % 6]},${v[i % 6]})`;
+  }
+  const g = 8 + 10 * (n - 232); // 灰阶
+  return `rgb(${g},${g},${g})`;
+}
+function createAnsiRenderer() {
+  let pending = '';
+  const st = { fg: -1, bg: -1, fgColor: '', bgColor: '', bold: false, italic: false, underline: false };
+  const applySgr = (str) => {
+    const codes = String(str).split(';').map((x) => (x === '' ? 0 : parseInt(x, 10)));
+    for (let i = 0; i < codes.length; i++) {
+      const c = codes[i];
+      if (c === 0) { st.fg = -1; st.bg = -1; st.fgColor = ''; st.bgColor = ''; st.bold = st.italic = st.underline = false; }
+      else if (c === 1) st.bold = true;
+      else if (c === 3) st.italic = true;
+      else if (c === 4) st.underline = true;
+      else if (c === 22) st.bold = false;
+      else if (c === 23) st.italic = false;
+      else if (c === 24) st.underline = false;
+      else if (c >= 30 && c <= 37) { st.fg = c - 30; st.fgColor = ''; }
+      else if (c === 39) { st.fg = -1; st.fgColor = ''; }
+      else if (c >= 40 && c <= 47) { st.bg = c - 40; st.bgColor = ''; }
+      else if (c === 49) { st.bg = -1; st.bgColor = ''; }
+      else if (c >= 90 && c <= 97) { st.fg = c - 90 + 8; st.fgColor = ''; }
+      else if (c >= 100 && c <= 107) { st.bg = c - 100 + 8; st.bgColor = ''; }
+      else if (c === 38 || c === 48) {
+        let color = '';
+        const mode = codes[++i];
+        if (mode === 5 && i + 1 < codes.length) color = ansi256Color(codes[++i]);
+        else if (mode === 2 && i + 3 < codes.length) color = `rgb(${codes[i + 1]},${codes[i + 2]},${codes[i + 3]})`, i += 3;
+        if (color) {
+          if (c === 38) { st.fg = -1; st.fgColor = color; }
+          else { st.bg = -1; st.bgColor = color; }
+        }
+      }
+    }
+  };
+  const styled = (text) => {
+    const span = document.createElement('span');
+    if (st.bold) span.classList.add('a-b');
+    if (st.italic) span.classList.add('a-i');
+    if (st.underline) span.classList.add('a-u');
+    if (st.fg >= 0) span.classList.add('afg' + st.fg);
+    if (st.bg >= 0) span.classList.add('abg' + st.bg);
+    if (st.fgColor) span.style.color = st.fgColor;
+    if (st.bgColor) span.style.backgroundColor = st.bgColor;
+    span.textContent = text.replace(/\x07/g, ''); // 顺带清掉响铃等控制符
+    return span;
+  };
+  const flush = (final) => {
+    const frag = document.createDocumentFragment();
+    const re = /\x1b\[([0-9;]*)([A-Za-z])/g;
+    let idx = 0;
+    let m;
+    while ((m = re.exec(pending)) !== null) {
+      if (m.index > idx) frag.appendChild(styled(pending.slice(idx, m.index)));
+      if (m[2] === 'm') applySgr(m[1]); // 其余 CSI（光标移动/清屏等）直接丢弃
+      idx = re.lastIndex;
+    }
+    let rest = pending.slice(idx);
+    pending = '';
+    if (!final) {
+      // 尾部可能是被 chunk 截断的不完整序列：短且无终结字母则留待下一块
+      const esc = rest.lastIndexOf('\x1b');
+      if (esc >= 0 && rest.length - esc <= 16 && !/[A-Za-z]/.test(rest.slice(esc))) {
+        pending = rest.slice(esc);
+        rest = rest.slice(0, esc);
+      }
+    }
+    rest = rest.replace(/\x1b(\[[0-9;]*)?/g, ''); // 残留的孤立转义清掉
+    if (rest) frag.appendChild(styled(rest));
+    return frag;
+  };
+  return {
+    push(chunk) { pending += chunk; return flush(false); },
+    flush() { return flush(true); },
+  };
+}
+
+// ---------------- 标签颜色：按名字哈希稳定取色 ----------------
+function strHash(s) {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+// 精选色板：为深色背景挑选的 14 个高区分度颜色（红/橙/琥珀/黄绿/绿/青绿/青/天蓝/蓝/紫罗兰/紫/品红/玫红/灰绿）
+const TAG_PALETTE = [
+  [4, 78, 68], [28, 85, 66], [45, 85, 64], [75, 72, 60], [140, 62, 60], [165, 65, 58],
+  [190, 72, 62], [210, 80, 66], [232, 75, 70], [262, 68, 72], [288, 62, 70], [315, 70, 70],
+  [335, 78, 70], [155, 40, 62],
+];
+function applyTagColor(el, name) {
+  // 按标签在列表中的位置从色板顺序取色：同屏的标签必拿不同颜色，杜绝相邻撞色
+  let idx = allTags().indexOf(name);
+  if (idx < 0) idx = strHash(name) % TAG_PALETTE.length; // 不在列表中（如输入联想的新词）用哈希兜底
+  const [hue, sat, light] = TAG_PALETTE[idx % TAG_PALETTE.length];
+  el.style.setProperty('--tc', `hsl(${hue}, ${sat}%, ${light}%)`);
+  el.style.setProperty('--tc-bg', `hsla(${hue}, ${sat}%, 55%, .15)`);
+  el.style.setProperty('--tc-bd', `hsla(${hue}, ${sat}%, 58%, .42)`);
+  el.dataset.hue = hue;
+}
+function coloredTagEl(name, removable, onRemove) {
+  const el = document.createElement('span');
+  el.className = 'tagc';
+  applyTagColor(el, name);
+  el.append(name);
+  if (removable) {
+    const x = document.createElement('span');
+    x.className = 'x'; x.textContent = '✕'; x.title = '移除';
+    x.addEventListener('click', (e) => { e.stopPropagation(); onRemove && onRemove(name); });
+    el.appendChild(x);
+  }
+  return el;
+}
+
+// 星标按钮：服务器卡片与服务器管理列表共用；点击切换并即时更新（servers.json 持久化）
+function makeStarBtn(s) {
+  const btn = document.createElement('button');
+  const sync = () => {
+    btn.className = 'star-btn' + (s.starred ? ' on' : '');
+    btn.textContent = s.starred ? '★' : '☆';
+    btn.title = s.starred ? '取消星标' : '标为星标（常用机器）';
+  };
+  sync();
+  btn.addEventListener('click', async () => {
+    try {
+      const r = await fetch('/api/servers/' + encodeURIComponent(s.id) + '/star', { method: 'POST' });
+      const d = await r.json();
+      if (!r.ok) return;
+      s.starred = d.starred;
+      sync();
+    } catch (_) { /* 网络异常时保持原状态 */ }
+  });
+  return btn;
+}
+
+// ---------------- 状态 ----------------
+let servers = [];
+let historyMap = {}; // serverId -> 最近命令数组（后端 data/command-history.json）
+let filterGroup = localStorage.getItem('filterGroup') || '';
+let activeTags = new Set(JSON.parse(localStorage.getItem('activeTags') || '[]'));
+let editingId = null;
+
+const groupOf = (s) => s.group || '未分组';
+
+async function loadHistoryMap() {
+  try {
+    const d = await (await fetch('/api/history')).json();
+    historyMap = d.history || {};
+  } catch (_) { historyMap = {}; }
+  if (Object.keys(historyMap).length) return;
+  // 一次性迁移：旧版存在浏览器 localStorage 里的命令历史 → 后端文件
+  let found = false;
+  const mig = {};
+  servers.forEach((s) => {
+    try {
+      const l = JSON.parse(localStorage.getItem('cmdhist-' + s.id) || '[]');
+      if (Array.isArray(l) && l.length) { mig[s.id] = l.slice(0, 5); found = true; }
+    } catch (_) {}
+  });
+  if (!found) return;
+  historyMap = mig;
+  Object.entries(mig).forEach(([sid, cmds]) => {
+    cmds.slice().reverse().forEach((c) => {
+      fetch('/api/history', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ serverId: sid, command: c }),
+      }).catch(() => {});
+    });
+  });
+}
+
+async function loadServers() {
+  try {
+    const r = await fetch('/api/servers');
+    const d = await r.json();
+    servers = d.servers || [];
+  } catch (_) { servers = []; }
+  await loadHistoryMap();
+  if (!servers.some((s) => groupOf(s) === filterGroup)) filterGroup = '';
+  activeTags = new Set([...activeTags].filter((t) => allTags().includes(t)));
+  renderGroupNav();
+  renderToolbar();
+  renderDashboard();
+}
+
+function allGroups() {
+  const groups = [];
+  servers.forEach((s) => { const g = groupOf(s); if (!groups.includes(g)) groups.push(g); });
+  groups.sort((a, b) => (a === '未分组') - (b === '未分组'));
+  return groups;
+}
+function allTags() {
+  return [...new Set(servers.flatMap((s) => s.tags || []))].sort();
+}
+function shownServers() {
+  return servers.filter((s) =>
+    (!filterGroup || groupOf(s) === filterGroup) &&
+    (activeTags.size === 0 || (s.tags || []).some((t) => activeTags.has(t))));
+}
+
+// ---------------- 分组导航（下划线 tab）+ 标签筛选 ----------------
+function renderGroupNav() {
+  const nav = $('group-nav');
+  nav.innerHTML = '';
+  const groups = allGroups();
+  // 只有一个分组时导航没有意义，直接隐藏并取消分组筛选
+  if (groups.length <= 1) {
+    nav.style.display = 'none';
+    if (filterGroup) { filterGroup = ''; persistFilters(); }
+    return;
+  }
+  nav.style.display = '';
+  const mk = (label, val, cnt) => {
+    const t = document.createElement('span');
+    t.className = 'g-tab' + (filterGroup === val ? ' active' : '');
+    t.append(label);
+    const c = document.createElement('span');
+    c.className = 'cnt'; c.textContent = cnt;
+    t.appendChild(c);
+    t.addEventListener('click', () => setFilterGroup(filterGroup === val ? '' : val));
+    return t;
+  };
+  nav.appendChild(mk('全部', '', servers.length));
+  groups.forEach((g) => {
+    nav.appendChild(mk(g, g, servers.filter((s) => groupOf(s) === g).length));
+  });
+}
+
+function renderToolbar() {
+  // 标签：彩色胶囊多选
+  const tc = $('tag-chips');
+  tc.innerHTML = '';
+  allTags().forEach((t) => {
+    const c = document.createElement('span');
+    c.className = 'chip tcol' + (activeTags.has(t) ? ' active' : '');
+    applyTagColor(c, t);
+    c.textContent = t;
+    c.addEventListener('click', () => {
+      activeTags.has(t) ? activeTags.delete(t) : activeTags.add(t);
+      persistFilters(); renderToolbar(); renderDashboard();
+    });
+    tc.appendChild(c);
+  });
+  tc.style.display = allTags().length ? '' : 'none';
+
+  $('btn-clear-filter').style.display = (filterGroup || activeTags.size) ? '' : 'none';
+  const shown = shownServers();
+  $('global-state').textContent = servers.length ? `共 ${servers.length} 台，当前展示 ${shown.length} 台` : '';
+}
+
+function setFilterGroup(g) {
+  filterGroup = g;
+  persistFilters(); renderGroupNav(); renderToolbar(); renderDashboard();
+}
+function persistFilters() {
+  localStorage.setItem('filterGroup', filterGroup);
+  localStorage.setItem('activeTags', JSON.stringify([...activeTags]));
+}
+$('btn-clear-filter').addEventListener('click', () => {
+  filterGroup = ''; activeTags = new Set();
+  persistFilters(); renderGroupNav(); renderToolbar(); renderDashboard();
+});
+
+// ---------------- 仪表盘 ----------------
+function renderDashboard() {
+  const dash = $('dashboard');
+  dash.innerHTML = '';
+  const shown = shownServers();
+  $('empty').style.display = servers.length ? 'none' : '';
+
+  for (const g of allGroups()) {
+    const list = shown.filter((s) => groupOf(s) === g);
+    if (!list.length) continue;
+    const section = document.createElement('div');
+    section.className = 'group-section';
+    const title = document.createElement('div');
+    title.className = 'group-title';
+    title.append(g);
+    const cnt = document.createElement('span');
+    cnt.className = 'count'; cnt.textContent = `${list.length} 台`;
+    title.appendChild(cnt);
+    section.appendChild(title);
+
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    list.forEach((s) => grid.appendChild(createServerCard(s)));
+    section.appendChild(grid);
+    dash.appendChild(section);
+  }
+
+  if (shown.length === 0 && servers.length > 0) {
+    const e = document.createElement('div');
+    e.className = 'empty'; e.textContent = '当前筛选条件下没有机器，试试清除筛选';
+    dash.appendChild(e);
+  }
+}
+
+function createServerCard(s) {
+  const card = document.createElement('div');
+  card.className = 'srv-card';
+
+  const head = document.createElement('div');
+  head.className = 'sc-head';
+  const dot = document.createElement('span');
+  dot.className = 'sc-dot'; dot.dataset.status = s.id;
+  dot.title = '未检测——执行命令/编辑文件时才连接，或点 🔌 手动测试';
+  const name = document.createElement('span');
+  name.className = 'sc-name'; name.textContent = s.name;
+  const addr = document.createElement('span');
+  addr.className = 'sc-addr'; addr.textContent = `${s.username}@${s.host}:${s.port}`;
+  head.append(dot, name, addr);
+  const badges = document.createElement('span');
+  badges.className = 'sc-badges';
+  const authTag = document.createElement('span');
+  authTag.className = 'mini-tag';
+  authTag.textContent = s.auth === 'password' ? '密码' : (s.auth === 'privateKey' ? '密钥' : '未配置');
+  badges.appendChild(authTag);
+  (s.tags || []).forEach((t) => badges.appendChild(coloredTagEl(t)));   // 彩色标签
+  head.appendChild(badges);
+  head.appendChild(makeStarBtn(s)); // 星标
+  const btnTest = document.createElement('button');
+  btnTest.className = 'mini'; btnTest.textContent = '🔌'; btnTest.title = '测试连接';
+  btnTest.addEventListener('click', () => testConnection(s, dot));
+  head.appendChild(btnTest);
+  card.appendChild(head);
+
+  const cmdRow = document.createElement('div');
+  cmdRow.className = 'sc-cmd-row';
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.placeholder = '命令，如 cat /etc/os-release、df -h、sh /root/scripts/hello.sh';
+  input.autocomplete = 'off'; input.spellcheck = false;
+  input.setAttribute('list', 'dl-' + s.id);
+  const dl = document.createElement('datalist');
+  dl.id = 'dl-' + s.id;
+  const btn = document.createElement('button');
+  btn.className = 'primary'; btn.textContent = '▶';
+  const btnFile = document.createElement('button');
+  btnFile.textContent = '📝'; btnFile.title = '编辑此服务器上的文件';
+  btnFile.addEventListener('click', () => openFileEditor(s));
+  cmdRow.append(input, btn, btnFile);
+  card.append(cmdRow, dl);
+
+  const consoleBox = document.createElement('div');
+  consoleBox.className = 'sc-console'; consoleBox.style.display = 'none';
+  card.appendChild(consoleBox);
+
+  // ---- 命令历史（最近 5 条，↑↓ 切换，后端 data/command-history.json 持久化）----
+  const hist = { list: (historyMap[s.id] || []).slice(), idx: -1, draft: '' };
+  const remember = (cmd) => {
+    const i = hist.list.indexOf(cmd);
+    if (i >= 0) hist.list.splice(i, 1);
+    hist.list.unshift(cmd);
+    if (hist.list.length > 5) hist.list.length = 5;
+    hist.idx = -1; hist.draft = '';
+    historyMap[s.id] = hist.list.slice();
+    fetch('/api/history', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serverId: s.id, command: cmd }),
+    }).catch(() => {});
+  };
+  const run = () => {
+    const cmd = input.value.trim();
+    if (!cmd) { input.focus(); return; }
+    remember(cmd);
+    input.value = '';   // 执行后清空输入框（命令已入历史，↑ 可取回）
+    runOnServer(s, cmd, consoleBox, input);
+  };
+  btn.addEventListener('click', run);
+  input.placeholder = '命令，↑↓ 切换最近 5 条；如 cat /etc/os-release、df -h';
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      run();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (!hist.list.length) return;
+      if (hist.idx === -1) { hist.draft = input.value; hist.idx = 0; }
+      else if (hist.idx < hist.list.length - 1) hist.idx++;
+      input.value = hist.list[hist.idx];
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (hist.idx === -1) return;
+      if (hist.idx > 0) { hist.idx--; input.value = hist.list[hist.idx]; }
+      else { hist.idx = -1; input.value = hist.draft; }
+    }
+  });
+
+  if (s.scriptsDir) {
+    fetch('/api/scripts?serverId=' + encodeURIComponent(s.id))
+      .then((r) => r.json())
+      .then((d) => (d.scripts || []).forEach((p) => {
+        const o = document.createElement('option');
+        o.value = 'sh ' + p;
+        dl.appendChild(o);
+      }))
+      .catch(() => {});
+  }
+  return card;
+}
+
+// ---------------- 连接状态：按需检测（无自动巡检）----------------
+function setDot(id, ok, text) {
+  const dot = document.querySelector(`[data-status="${id}"]`);
+  if (!dot) return;
+  dot.className = 'sc-dot ' + (ok ? 'ok' : 'bad');
+  const t = new Date().toLocaleTimeString();
+  dot.title = (ok ? `✓ 可用（${t}）` : `✗ 不可用（${t}）`) + (text ? '：' + text : '');
+}
+
+async function testConnection(s, dot) {
+  dot.className = 'sc-dot';
+  dot.title = '检测中…';
+  try {
+    const r = await fetch('/api/status?serverId=' + encodeURIComponent(s.id));
+    const d = await r.json();
+    const t = new Date().toLocaleTimeString();
+    dot.className = 'sc-dot ' + (d.ok ? 'ok' : 'bad');
+    dot.title = d.ok ? `✓ 可用（${t}）` : `✗ ${d.error || '连接失败'}（${t}）`;
+  } catch (e) {
+    dot.className = 'sc-dot bad';
+    dot.title = '后端不可达';
+  }
+}
+
+// ---------------- 执行命令 + 流式输出 ----------------
+function fmtMs(ms) {
+  return ms >= 1000 ? (ms / 1000).toFixed(1) + 's' : ms + 'ms';
+}
+
+async function runOnServer(s, command, consoleBox, inputEl) {
+  if (!command) { inputEl && inputEl.focus(); return; }
+
+  consoleBox.style.display = '';
+  consoleBox.innerHTML = '';
+
+  const runHead = document.createElement('div');
+  runHead.className = 'sc-run-head';
+  const cmdSpan = document.createElement('span');
+  cmdSpan.className = 'sc-run-cmd'; cmdSpan.textContent = '$ ' + command;
+  const badge = document.createElement('span');
+  badge.className = 'badge running'; badge.innerHTML = '<span class="spin"></span> 运行中';
+  const meta = document.createElement('span');
+  meta.className = 'run-meta'; meta.textContent = new Date().toLocaleTimeString();
+  runHead.append(cmdSpan, badge, meta);
+
+  const out = document.createElement('pre');
+  out.className = 'out';
+  consoleBox.append(runHead, out);
+
+  const stick = () => {
+    const nearBottom = out.scrollHeight - out.scrollTop - out.clientHeight < 60;
+    if (nearBottom) out.scrollTop = out.scrollHeight;
+  };
+  const ansiOut = createAnsiRenderer(); // stdout 的 ANSI 颜色渲染（err/sys 为界面自带着色，不参与）
+  const append = (text, cls) => {
+    if (!cls) {
+      out.appendChild(ansiOut.push(text)); // textContent 构造节点，天然防 XSS
+    } else {
+      const span = document.createElement('span');
+      span.className = cls;
+      span.textContent = text;
+      out.appendChild(span);
+    }
+    stick();
+  };
+  const setBadge = (cls, label) => { badge.className = 'badge ' + cls; badge.textContent = label; };
+  const setMeta = (t) => { meta.textContent = t; };
+
+  let resp;
+  try {
+    resp = await fetch('/api/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serverId: s.id, command }),
+    });
+  } catch (e) {
+    setBadge('error', '请求失败');
+    append('无法连接后端: ' + e.message + '\n', 'err');
+    return;
+  }
+
+  if (!resp.ok) {
+    let msg = 'HTTP ' + resp.status;
+    try { const j = await resp.json(); msg = j.error || msg; } catch (_) {}
+    setBadge('error', '拒绝执行');
+    append(msg + '\n', 'err');
+    return;
+  }
+
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  const t0 = performance.now();
+
+  const handle = (ev) => {
+    switch (ev.type) {
+      case 'stdout': append(ev.data); break;
+      case 'stderr': append(ev.data, 'err'); break;
+      case 'exit':
+        if (ev.code === 0) setBadge('exit0', '✓ exit 0');
+        else if (ev.code === null) setBadge('exitN', '✗ 异常退出' + (ev.signal ? '(' + ev.signal + ')' : ''));
+        else setBadge('exitN', '✗ exit ' + ev.code);
+        setMeta(fmtMs(ev.durationMs));
+        setDot(s.id, true);                       // 执行成功到达 = 连接可用
+        break;
+      case 'timeout':
+        setBadge('timeout', '⏱ 超时终止');
+        append('\n[仪表盘] 命令超时，已被终止\n', 'sys');
+        setMeta(fmtMs(ev.durationMs));
+        setDot(s.id, true);
+        break;
+      case 'error':
+        setBadge('error', '执行失败');
+        append(ev.message + '\n', 'err');
+        setMeta(fmtMs(performance.now() - t0));
+        setDot(s.id, false, ev.message);          // 连接失败当场反映到灯
+        break;
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i);
+      buf = buf.slice(i + 1);
+      if (!line) continue;
+      try { handle(JSON.parse(line)); } catch (_) { /* 跳过坏行 */ }
+    }
+  }
+}
+
+// ---------------- 可视化标签输入器（联想 + 彩色小片）----------------
+function makeTagInput(box, input) {
+  const selected = [];
+  const suggest = document.createElement('div');
+  suggest.className = 'tag-suggest';
+  box.appendChild(suggest);
+
+  function renderChips() {
+    box.querySelectorAll('.tagc').forEach((n) => n.remove());
+    selected.forEach((t) => {
+      box.insertBefore(coloredTagEl(t, true, (name) => {
+        const i = selected.indexOf(name);
+        if (i >= 0) selected.splice(i, 1);
+        renderChips();
+      }), input);
+    });
+  }
+
+  function hideSuggest() { suggest.className = 'tag-suggest'; suggest.innerHTML = ''; }
+  let hlIndex = -1;
+
+  function renderSuggest() {
+    const q = input.value.trim().toLowerCase();
+    if (!q) { hideSuggest(); return; }
+    const pool = allTags().filter((t) => !selected.includes(t) && t.toLowerCase().includes(q)).slice(0, 8);
+    suggest.innerHTML = '';
+    hlIndex = pool.length ? 0 : -1;
+    if (pool.length) {
+      pool.forEach((t, idx) => {
+        const item = document.createElement('div');
+        item.className = 'sg-item' + (idx === 0 ? ' hl' : '');
+        item.dataset.tag = t;
+        item.appendChild(coloredTagEl(t));
+        const hint = document.createElement('span');
+        hint.className = 'sg-new'; hint.textContent = '已有标签';
+        item.appendChild(hint);
+        item.addEventListener('mousedown', (e) => { e.preventDefault(); addTag(t); });
+        suggest.appendChild(item);
+      });
+    }
+    if (!selected.includes(q) && q.length <= 30) {
+      const item = document.createElement('div');
+      item.className = 'sg-item'; item.dataset.tag = q; item.dataset.isNew = '1';
+      item.textContent = '＋ 新建标签 "' + q + '"';
+      item.addEventListener('mousedown', (e) => { e.preventDefault(); addTag(q); });
+      suggest.appendChild(item);
+    }
+    suggest.className = 'tag-suggest open';
+  }
+
+  function moveHl(delta) {
+    const items = [...suggest.querySelectorAll('.sg-item')];
+    if (!items.length) return;
+    hlIndex = (hlIndex + delta + items.length) % items.length;
+    items.forEach((it, i) => it.classList.toggle('hl', i === hlIndex));
+    items[hlIndex].scrollIntoView({ block: 'nearest' });
+  }
+
+  function addTag(t) {
+    t = String(t).trim().replace(/^#/, '');
+    if (!t || selected.includes(t) || selected.length >= 12) return;
+    selected.push(t);
+    input.value = '';
+    hideSuggest();
+    renderChips();
+    input.focus();
+  }
+
+  input.addEventListener('focus', renderSuggest);
+  input.addEventListener('input', renderSuggest);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const hl = suggest.querySelector('.sg-item.hl');
+      if (hl) addTag(hl.dataset.tag);
+      else if (input.value.trim()) addTag(input.value);
+    } else if (e.key === 'ArrowDown') { e.preventDefault(); moveHl(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveHl(-1); }
+    else if (e.key === 'Backspace' && !input.value && selected.length) {
+      selected.pop(); renderChips();
+    } else if (e.key === 'Escape') { hideSuggest(); }
+  });
+  document.addEventListener('click', (e) => { if (!box.contains(e.target)) hideSuggest(); });
+  box.addEventListener('click', () => input.focus());
+
+  return {
+    getTags: () => [...selected],
+    setTags: (arr) => { selected.length = 0; (arr || []).forEach((t) => selected.push(t)); renderChips(); },
+  };
+}
+const tagInput = makeTagInput($('tag-box'), $('f-tags-input'));
+
+// ---------------- 服务器管理弹窗 ----------------
+function renderSrvRows() {
+  const box = $('srv-rows');
+  box.innerHTML = '';
+  if (!servers.length) {
+    box.innerHTML = '<div class="empty" style="padding:14px 0">还没有服务器，请在下方添加</div>';
+    return;
+  }
+  servers.forEach((s) => {
+    const row = document.createElement('div');
+    row.className = 'srv-row';
+    const name = document.createElement('span');
+    name.className = 'srv-name'; name.textContent = s.name;
+    const g = document.createElement('span');
+    g.className = 'mini-tag'; g.textContent = '📁 ' + groupOf(s);
+    const addr = document.createElement('span');
+    addr.className = 'srv-addr'; addr.textContent = `${s.username}@${s.host}:${s.port}`;
+    const btnEdit = document.createElement('button');
+    btnEdit.className = 'mini'; btnEdit.textContent = '编辑';
+    const btnCopySrv = document.createElement('button');
+    btnCopySrv.className = 'mini'; btnCopySrv.textContent = '复制';
+    btnCopySrv.title = '复制此服务器的信息到新增表单，修改后另存为新服务器';
+    btnCopySrv.addEventListener('click', () => copyServerToForm(s));
+    const btnTest = document.createElement('button');
+    btnTest.className = 'mini'; btnTest.textContent = '测试';
+    const btnDel = document.createElement('button');
+    btnDel.className = 'mini danger'; btnDel.textContent = '删除';
+    const result = document.createElement('span');
+    result.className = 'test-result';
+    btnEdit.addEventListener('click', () => startEdit(s));
+    btnTest.addEventListener('click', async () => {
+      result.className = 'test-result'; result.textContent = '测试中…';
+      try {
+        const r = await fetch('/api/servers/' + encodeURIComponent(s.id) + '/test', { method: 'POST' });
+        const d = await r.json();
+        result.className = 'test-result ' + (d.ok ? 'ok' : 'bad');
+        result.textContent = d.ok ? '✓ 连接成功' : '✗ ' + (d.error || '失败');
+      } catch (e) { result.className = 'test-result bad'; result.textContent = '✗ ' + e.message; }
+    });
+    btnDel.addEventListener('click', async () => {
+      if (!confirm(`确定删除服务器「${s.name}」吗？`)) return;
+      await fetch('/api/servers/' + encodeURIComponent(s.id), { method: 'DELETE' });
+      await loadServers();
+      renderSrvRows();
+    });
+    row.append(name, g, addr);
+    (s.tags || []).forEach((t) => row.appendChild(coloredTagEl(t)));
+    row.append(makeStarBtn(s)); // 星标
+    row.append(btnCopySrv, btnEdit, btnTest, btnDel, result);
+    box.appendChild(row);
+  });
+}
+
+function fillForm(s) {
+  $('f-name').value = s ? s.name : '';
+  $('f-group').value = s ? s.group : '';
+  $('f-host').value = s ? s.host : '';
+  $('f-port').value = s ? s.port : 22;
+  $('f-username').value = s ? s.username : 'root';
+  $('f-scripts-dir').value = s ? s.scriptsDir : '/root/scripts';
+  tagInput.setTags(s ? s.tags : []);
+  $('f-auth').value = s && s.auth === 'privateKey' ? 'key' : 'password';
+  $('f-password').value = '';
+  $('f-key').value = '~/.ssh/id_ed25519';
+  $('f-auth').dispatchEvent(new Event('change'));
+}
+
+// 右侧表单栏：展开 / 收起（弹窗宽度随之扩展）
+function openFormPane() {
+  $('form-pane').style.display = '';
+  $('srv-modal').classList.add('wide');
+}
+function closeFormPane() {
+  $('form-pane').style.display = 'none';
+  $('srv-modal').classList.remove('wide');
+  resetForm();
+}
+
+function resetForm() {
+  editingId = null;
+  fillForm(null);
+  setAddMode('single');
+  $('form-title-text').textContent = '➕ 添加服务器';
+  $('btn-submit').textContent = '添加';
+  $('btn-cancel-edit').style.display = 'none';
+  const msg = $('form-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+}
+
+function startEdit(s) {
+  editingId = s.id;
+  fillForm(s);
+  setAddMode('single', true); // 编辑时强制单个模式并隐藏切换
+  $('form-title-text').textContent = '✏️ 编辑服务器：' + s.name;
+  $('btn-submit').textContent = '保存修改';
+  $('btn-cancel-edit').style.display = '';
+  openFormPane();
+  $('f-host').focus();
+}
+
+// 复制已有服务器信息到新增表单（改成新 IP 等后点添加；密码不回填，需重新输入）
+function copyServerToForm(s) {
+  resetForm();
+  fillForm(s);
+  editingId = null; // 明确是新增，不是编辑
+  $('form-title-text').textContent = '➕ 新增（复制自 ' + s.name + '）';
+  $('btn-submit').textContent = '添加';
+  openFormPane();
+  $('f-host').focus();
+  $('f-host').select();
+}
+
+// 添加模式切换：single 单个表单 / batch 批量面板
+function setAddMode(mode, editing) {
+  $('srv-form').style.display = mode === 'single' ? '' : 'none';
+  $('batch-panel').style.display = mode === 'batch' ? '' : 'none';
+  $('mode-single').classList.toggle('active', mode === 'single');
+  $('mode-batch').classList.toggle('active', mode === 'batch');
+  $('mode-toggle').style.display = editing ? 'none' : '';
+  if (mode === 'batch' && !editing) $('form-title-text').textContent = '➕ 批量添加服务器';
+}
+$('mode-single').addEventListener('click', () => setAddMode('single'));
+$('mode-batch').addEventListener('click', () => setAddMode('batch'));
+
+// ---------------- 批量添加服务器 ----------------
+let batchRows = [];
+
+function updateBatchCount() {
+  $('b-submit').textContent = batchRows.length ? `全部添加 (${batchRows.length})` : '全部添加';
+}
+
+function addBatchRow(name = '', host = '') {
+  const row = document.createElement('div');
+  row.className = 'batch-row';
+  const inName = document.createElement('input');
+  inName.type = 'text'; inName.placeholder = '名称（可选）'; inName.value = name;
+  const inHost = document.createElement('input');
+  inHost.type = 'text'; inHost.placeholder = 'IP 或域名 *'; inHost.value = host;
+  const del = document.createElement('button');
+  del.type = 'button'; del.className = 'mini danger'; del.textContent = '✕'; del.title = '删除此行';
+  del.addEventListener('click', () => {
+    row.remove();
+    batchRows = batchRows.filter((r) => r.row !== row);
+    updateBatchCount();
+  });
+  row.append(inName, inHost, del);
+  $('batch-rows').appendChild(row);
+  batchRows.push({ row, inName, inHost });
+  updateBatchCount();
+}
+
+// 尾号数字自动递增：web1→web2，192.168.1.11→192.168.1.12（无尾号数字则原样复制）
+function incTail(s, n) {
+  const m = String(s).match(/^(.*?)(\d+)$/);
+  return m ? m[1] + (parseInt(m[2], 10) + n) : s;
+}
+
+$('b-add-row').addEventListener('click', () => addBatchRow());
+$('b-copy').addEventListener('click', () => {
+  const last = batchRows[batchRows.length - 1];
+  if (!last) { addBatchRow(); return; }
+  const n = Math.min(Math.max(parseInt($('b-count').value, 10) || 1, 1), 50);
+  for (let i = 1; i <= n; i++) {
+    addBatchRow(incTail(last.inName.value, i), incTail(last.inHost.value, i));
+  }
+});
+$('b-auth').addEventListener('change', () => {
+  const mode = $('b-auth').value;
+  $('b-row-password').style.display = mode === 'password' ? '' : 'none';
+  $('b-row-key').style.display = mode === 'key' ? '' : 'none';
+});
+
+$('b-submit').addEventListener('click', async () => {
+  const msg = $('b-msg');
+  msg.className = 'form-msg';
+  const authMode = $('b-auth').value;
+  const base = {
+    username: $('b-username').value.trim(),
+    port: $('b-port').value || 22,
+    group: $('b-group').value,
+    tags: $('b-tags').value,
+    scriptsDir: $('b-scripts-dir').value,
+    authMode,
+  };
+  if (!base.username) { msg.className = 'form-msg bad'; msg.textContent = '用户名不能为空'; return; }
+  if (authMode === 'password' && !$('b-password').value) {
+    msg.className = 'form-msg bad'; msg.textContent = '共用密码不能为空'; return;
+  }
+  msg.textContent = '添加中…';
+  let ok = 0, fail = 0, skip = 0;
+  const errors = [];
+  for (const r of batchRows) {
+    const host = r.inHost.value.trim();
+    if (!host) { skip++; continue; }
+    const body = Object.assign({}, base, { host, name: r.inName.value.trim() });
+    if (authMode === 'password') body.password = $('b-password').value;
+    else body.privateKeyPath = $('b-key').value;
+    try {
+      const res = await fetch('/api/servers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) { ok++; }
+      else {
+        fail++;
+        try { const d = await res.json(); errors.push(`${host}: ${d.error || res.status}`); } catch (_) { errors.push(host + ': HTTP ' + res.status); }
+      }
+    } catch (e) { fail++; errors.push(host + ': ' + e.message); }
+  }
+  msg.className = 'form-msg ' + (fail ? 'bad' : 'ok');
+  msg.textContent = `完成：成功 ${ok}、失败 ${fail}` + (skip ? `、跳过(未填IP) ${skip}` : '');
+  msg.title = errors.join('\n');
+  if (fail) console.warn('批量添加失败明细:', errors);
+  if (ok) {
+    await loadServers();
+    renderSrvRows();
+    $('batch-rows').innerHTML = '';
+    batchRows = [];
+    addBatchRow();
+  }
+});
+addBatchRow(); // 初始一行
+
+// ---------------- 常用命令（后端 data/quick-commands.json；单击复制 / 双击编辑）----------------
+let quickCmds = [];
+let editingCmdId = null;
+
+async function fetchQuickCmds() {
+  try {
+    const d = await (await fetch('/api/commands')).json();
+    quickCmds = d.commands || [];
+  } catch (_) { quickCmds = []; }
+  if (quickCmds.length) return;
+  // 一次性迁移：旧版存在浏览器 localStorage 里的常用命令 → 后端文件
+  try {
+    const old = (JSON.parse(localStorage.getItem('quickCommands') || '[]') || [])
+      .map((c) => ({ id: c.id, cmd: String(c.cmd || c.name || '').trim() }))
+      .filter((c) => c.cmd);
+    if (old.length) {
+      quickCmds = old;
+      persistQuickCmds();
+    }
+  } catch (_) {}
+}
+
+async function persistQuickCmds() {
+  try {
+    const d = await (await fetch('/api/commands', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ commands: quickCmds }),
+    })).json();
+    if (d.commands) quickCmds = d.commands;
+  } catch (_) { /* 保存失败先忽略，下次操作重试 */ }
+}
+
+async function copyText(t) {
+  try {
+    await navigator.clipboard.writeText(t);
+    return true;
+  } catch (_) {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    ta.remove();
+    return ok;
+  }
+}
+
+function renderCmdList() {
+  const box = $('cmd-list');
+  box.innerHTML = '';
+  if (!quickCmds.length) {
+    box.innerHTML = '<div class="empty" style="padding:14px 0">还没有常用命令，在下方添加</div>';
+    return;
+  }
+  quickCmds.forEach((c) => {
+    const row = document.createElement('div');
+    row.className = 'cmd-row';
+    row.title = '单击复制 · 双击编辑';
+    const text = document.createElement('span');
+    text.className = 'cmd-text'; text.textContent = c.cmd;
+    const fb = document.createElement('span');
+    fb.className = 'cmd-fb';
+    row.append(text, fb);
+
+    let clickTimer = null;
+    row.addEventListener('click', () => {
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(async () => {          // 单击：复制（延迟以让路给双击）
+        const ok = await copyText(c.cmd);
+        fb.textContent = ok ? '✓ 已复制' : '✗ 复制失败';
+        row.classList.add('copied');
+        setTimeout(() => { fb.textContent = ''; row.classList.remove('copied'); }, 1200);
+      }, 220);
+    });
+    row.addEventListener('dblclick', () => {          // 双击：编辑
+      clearTimeout(clickTimer);
+      editingCmdId = c.id;
+      $('c-cmd').value = c.cmd;
+      $('c-submit').textContent = '保存修改';
+      $('c-delete').style.display = '';
+      $('c-cancel-edit').style.display = '';
+      $('c-cmd').focus();
+    });
+    box.appendChild(row);
+  });
+}
+
+function resetCmdForm() {
+  editingCmdId = null;
+  $('c-cmd').value = '';
+  $('c-submit').textContent = '添加';
+  $('c-delete').style.display = 'none';
+  $('c-cancel-edit').style.display = 'none';
+  const msg = $('c-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+}
+
+$('btn-commands').addEventListener('click', async () => {
+  await fetchQuickCmds();
+  renderCmdList();
+  $('cmd-modal-mask').classList.add('open');
+});
+$('cmd-modal-close').addEventListener('click', () => { $('cmd-modal-mask').classList.remove('open'); resetCmdForm(); });
+$('cmd-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('cmd-modal-mask')) { $('cmd-modal-mask').classList.remove('open'); resetCmdForm(); }
+});
+$('c-cancel-edit').addEventListener('click', resetCmdForm);
+$('c-delete').addEventListener('click', () => {
+  if (!editingCmdId) return;
+  quickCmds = quickCmds.filter((x) => x.id !== editingCmdId);
+  persistQuickCmds();
+  resetCmdForm();
+  renderCmdList();
+});
+
+$('cmd-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const cmd = $('c-cmd').value.trim();
+  const msg = $('c-msg');
+  if (!cmd) return;
+  if (editingCmdId) {
+    const c = quickCmds.find((x) => x.id === editingCmdId);
+    if (c) c.cmd = cmd;
+    persistQuickCmds();
+    resetCmdForm();
+    renderCmdList();
+    msg.className = 'form-msg ok'; msg.textContent = '✓ 已保存';
+  } else {
+    quickCmds.push({ id: 'c' + Date.now().toString(36), cmd });
+    persistQuickCmds();
+    $('c-cmd').value = '';
+    renderCmdList();
+    msg.className = 'form-msg ok'; msg.textContent = '✓ 已添加';
+  }
+  setTimeout(() => { msg.className = 'form-msg'; msg.textContent = ''; }, 1500);
+});
+
+$('btn-manage').addEventListener('click', () => {
+  renderSrvRows();
+  const gl = $('group-list');
+  gl.innerHTML = '';
+  allGroups().filter((g) => g !== '未分组').forEach((g) => {
+    const o = document.createElement('option'); o.value = g; gl.appendChild(o);
+  });
+  closeFormPane(); // 打开时只显示服务器列表
+  $('modal-mask').classList.add('open');
+});
+$('modal-close').addEventListener('click', () => { $('modal-mask').classList.remove('open'); closeFormPane(); });
+$('modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('modal-mask')) { $('modal-mask').classList.remove('open'); closeFormPane(); }
+});
+$('btn-new-server').addEventListener('click', () => {
+  resetForm();
+  openFormPane();
+  $('f-host').focus();
+});
+$('btn-cancel-edit').addEventListener('click', closeFormPane);
+
+$('f-auth').addEventListener('change', () => {
+  const mode = $('f-auth').value;
+  $('row-password').style.display = mode === 'password' ? '' : 'none';
+  $('row-key').style.display = mode === 'key' ? '' : 'none';
+});
+
+$('srv-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('form-msg');
+  msg.className = 'form-msg';
+  const body = {
+    name: $('f-name').value,
+    group: $('f-group').value,
+    host: $('f-host').value,
+    port: $('f-port').value,
+    username: $('f-username').value,
+    tags: tagInput.getTags(),
+    scriptsDir: $('f-scripts-dir').value,
+    authMode: $('f-auth').value,
+  };
+  if ($('f-auth').value === 'password') {
+    body.password = $('f-password').value;
+    body.privateKeyPath = '';
+  } else {
+    body.privateKeyPath = $('f-key').value;
+  }
+  msg.textContent = editingId ? '保存中…' : '添加中…';
+  try {
+    const url = editingId ? '/api/servers/' + encodeURIComponent(editingId) : '/api/servers';
+    const r = await fetch(url, {
+      method: editingId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '操作失败'; return; }
+    await loadServers();
+    renderSrvRows();
+    closeFormPane(); // 完成（新增/编辑/复制后添加）即收起表单，回到列表
+  } catch (err) {
+    msg.className = 'form-msg bad'; msg.textContent = err.message;
+  }
+});
+
+// ---------------- 左侧功能页导航 ----------------
+const PAGES = [
+  { id: 'dashboard',   icon: '🖥️', label: '服务器仪表盘' },
+  { id: 'pipeline',    icon: '🧵', label: '流水线' },
+  { id: 'pipe-edit',   icon: '🧵', label: '编辑流水线', hidden: true }, // 整页编辑视图，不进导航
+  { id: 'schedules',   icon: '⏰', label: '定时任务' },                  // 聚合视图：流水线 cron + 告警规则频率
+  { id: 'alerts',      icon: '🔔', label: '告警中心' },
+];
+
+function buildSidebar() {
+  const nav = $('side-nav');
+  nav.innerHTML = '';
+  PAGES.filter((p) => !p.hidden).forEach((p) => {
+    const item = document.createElement('div');
+    item.className = 'nav-item';
+    item.dataset.page = p.id;
+    const ic = document.createElement('span');
+    ic.className = 'nav-ic'; ic.textContent = p.icon;
+    const lb = document.createElement('span');
+    lb.textContent = p.label;
+    item.append(ic, lb);
+    if (p.id === 'alerts') {
+      const badge = document.createElement('span');
+      badge.className = 'nav-badge'; badge.id = 'nav-alert-badge';
+      badge.style.display = 'none'; badge.title = '未确认告警事件数';
+      item.appendChild(badge);
+    }
+    item.addEventListener('click', () => { location.hash = '#/' + p.id; });
+    nav.appendChild(item);
+  });
+}
+
+let alertPageTimer = null;
+function navigate() {
+  let id = location.hash.replace(/^#\//, '');
+  if (!PAGES.some((p) => p.id === id)) id = 'dashboard';
+  document.querySelectorAll('.page').forEach((el) => el.classList.toggle('active', el.id === 'page-' + id));
+  const navId = id === 'pipe-edit' ? 'pipeline' : id; // 编辑页高亮"流水线"导航
+  document.querySelectorAll('.nav-item').forEach((el) => el.classList.toggle('active', el.dataset.page === navId));
+  // 告警中心：打开期间每 5 秒刷新（规则检查随时可能产生新事件）；离开即停
+  if (alertPageTimer) { clearInterval(alertPageTimer); alertPageTimer = null; }
+  if (id === 'alerts') {
+    renderAlertCenter();
+    alertPageTimer = setInterval(renderAlertCenter, 5000);
+  }
+  if (id === 'schedules') renderSchedulesPage(); // 定时任务聚合视图
+}
+window.addEventListener('hashchange', navigate);
+
+// ---------------- 远程文件编辑 ----------------
+let fileEditServer = null;
+let fileDirty = false;
+
+function openFileEditor(s) {
+  fileEditServer = s;
+  fileDirty = false;
+  $('file-title').textContent = '📝 编辑文件 — ' + s.name;
+  $('file-path').value = '';
+  $('file-content').value = '';
+  const msg = $('file-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('file-modal-mask').classList.add('open');
+  $('file-path').focus();
+}
+
+function closeFileEditor() {
+  if (fileDirty && !confirm('内容已修改尚未保存，确定关闭？')) return;
+  $('file-modal-mask').classList.remove('open');
+}
+$('file-close').addEventListener('click', closeFileEditor);
+$('file-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('file-modal-mask')) closeFileEditor();
+});
+
+$('file-content').addEventListener('input', () => { fileDirty = true; });
+$('file-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('file-load').click(); });
+
+$('file-load').addEventListener('click', async () => {
+  if (!fileEditServer) return;
+  const p = $('file-path').value.trim();
+  if (!p) { $('file-path').focus(); return; }
+  if (fileDirty && !confirm('当前内容已修改，重新读取会丢弃修改，继续？')) return;
+  const msg = $('file-msg');
+  msg.className = 'form-msg'; msg.textContent = '读取中…';
+  try {
+    const r = await fetch('/api/file?serverId=' + encodeURIComponent(fileEditServer.id) + '&path=' + encodeURIComponent(p));
+    const d = await r.json();
+    if (!r.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '读取失败'; setDot(fileEditServer.id, false, d.error); return; }
+    $('file-content').value = d.content;
+    fileDirty = false;
+    msg.className = 'form-msg ok';
+    msg.textContent = `✓ 已读取 ${d.size} 字节`;
+    setDot(fileEditServer.id, true);
+  } catch (e) {
+    msg.className = 'form-msg bad'; msg.textContent = e.message;
+  }
+});
+
+$('file-save').addEventListener('click', async () => {
+  if (!fileEditServer) return;
+  const p = $('file-path').value.trim();
+  if (!p) { $('file-path').focus(); return; }
+  const msg = $('file-msg');
+  msg.className = 'form-msg'; msg.textContent = '保存中…';
+  try {
+    const r = await fetch('/api/file', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serverId: fileEditServer.id, path: p, content: $('file-content').value }),
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '保存失败'; setDot(fileEditServer.id, false, d.error); return; }
+    fileDirty = false;
+    msg.className = 'form-msg ok';
+    msg.textContent = `✓ 已写入 ${d.size} 字节` + (d.created ? '（新建文件）' : '');
+    setDot(fileEditServer.id, true);
+  } catch (e) {
+    msg.className = 'form-msg bad'; msg.textContent = e.message;
+  }
+});
+
+// ---------------- 导出 / 导入 ----------------
+$('btn-export').addEventListener('click', () => {
+  const a = document.createElement('a');
+  a.href = '/api/servers/export';
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+});
+
+$('btn-import').addEventListener('click', () => {
+  $('import-file').value = '';
+  const msg = $('import-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('import-modal-mask').classList.add('open');
+});
+$('import-close').addEventListener('click', () => $('import-modal-mask').classList.remove('open'));
+$('import-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('import-modal-mask')) $('import-modal-mask').classList.remove('open');
+});
+
+$('import-file').addEventListener('change', () => {
+  const f = $('import-file').files[0];
+  if (!f) return;
+  const msg = $('import-msg');
+  msg.className = 'form-msg'; msg.textContent = '导入中…';
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const b64 = String(reader.result).split(',')[1] || '';
+    try {
+      const resp = await fetch('/api/servers/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data: b64 }),
+      });
+      const d = await resp.json();
+      if (!resp.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '导入失败'; return; }
+      msg.className = 'form-msg ok';
+      msg.textContent = `完成：新增 ${d.added} 台` +
+        (d.dup ? `（重复标记 ${d.dup} 台）` : '') +
+        (d.skipped ? `，跳过 ${d.skipped} 行（悬停看原因）` : '');
+      if (d.errors && d.errors.length) msg.title = d.errors.join('\n');
+      await loadServers();
+    } catch (e) {
+      msg.className = 'form-msg bad';
+      msg.textContent = e.message;
+    }
+  };
+  reader.onerror = () => { msg.className = 'form-msg bad'; msg.textContent = '文件读取失败'; };
+  reader.readAsDataURL(f);
+});
+
+// ---------------- About ----------------
+$('btn-about').addEventListener('click', () => $('about-modal-mask').classList.add('open'));
+$('about-close').addEventListener('click', () => $('about-modal-mask').classList.remove('open'));
+$('about-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('about-modal-mask')) $('about-modal-mask').classList.remove('open');
+});
+
+// ---------------- 流水线 ----------------
+let pipelines = [];
+let editingPipeId = null;
+let prCtrl = null; // 运行中的请求控制器（关弹窗即中止）
+
+const COND_OPTS = [
+  ['any', '执行完即继续'],
+  ['exit0', '成功(exit 0)'],
+  ['contains', '输出包含'],
+  ['equals', '输出等于'],
+  ['command', '判断命令'],
+];
+
+async function loadPipes() {
+  try {
+    const d = await (await fetch('/api/pipelines')).json();
+    pipelines = d.pipelines || [];
+  } catch (_) { pipelines = []; }
+  renderPipeList();
+}
+
+function targetShort(t) {
+  t = t || {};
+  const parts = [];
+  if ((t.groups || []).length) parts.push(t.groups.length + '分组');
+  if ((t.tags || []).length) parts.push(t.tags.length + '标签');
+  if ((t.serverIds || []).length) parts.push(t.serverIds.length + '台');
+  return parts.join('+') || '空';
+}
+function targetServers(t) {
+  t = t || {};
+  const groups = t.groups || [];
+  const tags = t.tags || [];
+  const ids = t.serverIds || [];
+  const ex = t.excludeIds || [];
+  return servers.filter((s) =>
+    (groups.includes(groupOf(s)) ||
+      (s.tags || []).some((x) => tags.includes(x)) ||
+      ids.includes(s.id)) && !ex.includes(s.id));
+}
+
+function renderPipeList() {
+  const box = $('pipe-list');
+  box.innerHTML = '';
+  if (!pipelines.length) {
+    box.innerHTML = '<div class="empty">还没有流水线，点右上角「＋ 新建流水线」创建</div>';
+    return;
+  }
+  pipelines.forEach((p) => {
+    const card = document.createElement('div');
+    card.className = 'pipe-card';
+    const head = document.createElement('div');
+    head.className = 'pc-head';
+    const name = document.createElement('span');
+    name.className = 'pc-name'; name.textContent = p.name;
+    const meta = document.createElement('span');
+    meta.className = 'pc-meta';
+    const covered = new Set();
+    const stepCount = (p.stages || []).reduce((a, st) => a + ((st.steps || []).length), 0);
+    if (p.scope === 'unified') {
+      targetServers(p.target).forEach((s) => covered.add(s.name));
+    } else {
+      (p.stages || []).forEach((st) => targetServers(st.target).forEach((s) => covered.add(s.name)));
+    }
+    meta.textContent = `${(p.stages || []).length} 个模块 · ${stepCount} 个步骤 · ${p.scope === 'unified' ? '统一目标' : '各模块独立目标'} · 覆盖 ${covered.size} 台机器${p.schedule ? ` · ⏰ ${p.schedule}` : ''}${p.alertOnFail ? ' · ⚡失败告警' : ''}`;
+    const btnEdit = document.createElement('button');
+    btnEdit.className = 'mini'; btnEdit.textContent = '编辑';
+    btnEdit.addEventListener('click', () => openPipeEditor(p));
+    const btnCopy = document.createElement('button');
+    btnCopy.className = 'mini'; btnCopy.textContent = '⧉ 复制';
+    btnCopy.title = '复制这条流水线：名称加「副本」，其余配置（含定时/告警开关）原样保留，运行历史不复制';
+    btnCopy.addEventListener('click', async () => {
+      const body = JSON.parse(JSON.stringify(p)); // 深拷贝后另存为新流水线
+      delete body.id;
+      delete body.updatedAt;
+      body.name = p.name + ' 副本';
+      (body.stages || []).forEach((st) => {
+        delete st.id;
+        (st.steps || []).forEach((x) => delete x.id); // 步骤 id 重新生成，与原流水线完全独立
+      });
+      try {
+        const r = await fetch('/api/pipelines', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const d = await r.json();
+        if (!r.ok) { alert(d.error || '复制失败'); return; }
+        await loadPipes();
+      } catch (e) {
+        alert('复制失败: ' + e.message);
+      }
+    });
+    const btnHist = document.createElement('button');
+    btnHist.className = 'mini'; btnHist.textContent = '🕘 历史';
+    btnHist.addEventListener('click', () => openRunHistory(p));
+    const btnRun = document.createElement('button');
+    btnRun.className = 'mini primary'; btnRun.textContent = '▶ 运行';
+    btnRun.addEventListener('click', (ev) => tryRunPipeline(p, ev.currentTarget));
+    const btnDel = document.createElement('button');
+    btnDel.className = 'mini danger'; btnDel.textContent = '删除';
+    btnDel.addEventListener('click', async () => {
+      if (!confirm(`确定删除流水线「${p.name}」吗？`)) return;
+      await fetch('/api/pipelines/' + encodeURIComponent(p.id), { method: 'DELETE' });
+      loadPipes();
+    });
+    head.append(name, meta, btnEdit, btnCopy, btnHist, btnRun, btnDel);
+
+    const flow = document.createElement('div');
+    flow.className = 'pipe-flow';
+    (p.stages || []).forEach((st, i) => {
+      if (i) { const a = document.createElement('span'); a.className = 'pf-arrow'; a.textContent = '→'; flow.appendChild(a); }
+      const nd = document.createElement('span');
+      nd.className = 'pf-node';
+      nd.textContent = `${i + 1}. ${st.name}（${(st.steps || []).length}步 @${targetShort(st.target)}）`;
+      nd.title = '步骤：\n' + (st.steps || []).map((x, j) => {
+        const body = x.type === 'file' ? `📝 写入文件 ${x.filePath}` : x.command;
+        return `  ${j + 1}. ${x.name}: ${body}${x.editable ? '（执行前可修改预设）' : ''}`;
+      }).join('\n') + `\n目标: ${targetShort(st.target)}`;
+      flow.appendChild(nd);
+    });
+    card.append(head, flow);
+    box.appendChild(card);
+  });
+}
+
+// ---- 编辑器（CI/CD 式：模块列 + 步骤卡）----
+function renumberStages() {
+  [...$('p-stages').querySelectorAll('.stage-col')].forEach((col, i) => {
+    const no = col.querySelector('.stage-no');
+    if (no) no.textContent = '模块' + (i + 1);
+    [...col.querySelectorAll('.step-no')].forEach((sn, j) => { sn.textContent = '步骤' + (j + 1); });
+  });
+}
+
+// 目标摘要（分组∪标签∪手选 − 排除）
+function targetSummary(t) {
+  t = t || {};
+  const parts = [];
+  if ((t.groups || []).length) parts.push(t.groups.length + ' 个分组');
+  if ((t.tags || []).length) parts.push(t.tags.length + ' 个标签');
+  if ((t.serverIds || []).length) parts.push(t.serverIds.length + ' 台指定');
+  if ((t.excludeIds || []).length) parts.push('排除 ' + t.excludeIds.length + ' 台');
+  const total = targetServers(t).length;
+  return (parts.join(' + ') || '未选择') + ` → 共 ${total} 台`;
+}
+
+// 目标机器选择子弹窗
+let tpState = null; // { target(编辑中的临时对象), onChange }
+function openTargetPicker(target, stageName, onChange) {
+  const norm = {
+    groups: [...(target.groups || [])],
+    tags: [...(target.tags || [])],
+    serverIds: [...(target.serverIds || [])],
+    excludeIds: [...(target.excludeIds || [])],
+  };
+  tpState = { target, onChange };
+  $('tp-title').textContent = '🖥️ 选择目标机器 — ' + (stageName || '模块');
+
+  const buildChips = (boxId, items, selected, toggle, chipMaker) => {
+    const box = $(boxId);
+    box.innerHTML = '';
+    if (!items.length) { box.innerHTML = '<span style="color:var(--muted);font-size:12px">（无）</span>'; return; }
+    items.forEach((it) => {
+      const lb = document.createElement('label');
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.checked = selected.includes(it);
+      if (cb.checked) lb.classList.add('on');
+      cb.addEventListener('change', () => {
+        toggle(it, cb.checked);
+        lb.classList.toggle('on', cb.checked);
+        refreshTpSummary();
+      });
+      if (chipMaker) lb.appendChild(chipMaker(it));
+      else lb.append(it);
+      lb.insertBefore(cb, lb.firstChild);
+      box.appendChild(lb);
+    });
+  };
+  const refreshAll = () => { renderMachines(); refreshTpSummary(); };
+  buildChips('tp-groups', allGroups(), norm.groups, (g, on) => {
+    norm.groups = on ? [...norm.groups, g] : norm.groups.filter((x) => x !== g);
+    refreshAll(); // 勾选分类 → 下方机器联动亮起
+  });
+  buildChips('tp-tags', allTags(), norm.tags, (t, on) => {
+    norm.tags = on ? [...norm.tags, t] : norm.tags.filter((x) => x !== t);
+    refreshAll();
+  }, (t) => coloredTagEl(t));
+
+  // 机器列表：按分组分段展示；分组/标签带入的机器默认勾选，可单独取消勾选（= 排除）
+  const sbox = $('tp-servers');
+  const renderMachines = () => {
+    sbox.innerHTML = '';
+    if (!servers.length) { sbox.innerHTML = '<span style="color:var(--muted);font-size:12px">暂无服务器</span>'; return; }
+    const derivedIds = new Set(
+      servers
+        .filter((s) => norm.groups.includes(groupOf(s)) || (s.tags || []).some((t) => norm.tags.includes(t)))
+        .map((s) => s.id)
+    );
+    allGroups().forEach((g) => {
+      const list = servers.filter((s) => groupOf(s) === g);
+      if (!list.length) return;
+      const sec = document.createElement('div');
+      sec.className = 'tp-srv-group pipe-servers';
+      const gtag = document.createElement('span');
+      gtag.className = 'mini-tag'; gtag.textContent = g;
+      sec.appendChild(gtag);
+      list.forEach((s) => {
+        const lb = document.createElement('label');
+        const derived = derivedIds.has(s.id);
+        const excluded = norm.excludeIds.includes(s.id);
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = (derived || norm.serverIds.includes(s.id)) && !excluded;
+        if (cb.checked) lb.classList.add('on');
+        if (derived) {
+          lb.classList.add('tp-derived');
+          if (excluded) lb.classList.add('tp-excluded');
+          lb.title = '由分组/标签带入，取消勾选即从目标中排除';
+        }
+        cb.addEventListener('change', () => {
+          if (cb.checked) {
+            // 选中：清除排除；非带入的机器同时记为手选
+            norm.excludeIds = norm.excludeIds.filter((x) => x !== s.id);
+            if (!derived && !norm.serverIds.includes(s.id)) norm.serverIds = [...norm.serverIds, s.id];
+          } else {
+            // 取消：带入的机器 → 记为排除；手选机器 → 移出手选
+            if (derived) {
+              norm.excludeIds = [...norm.excludeIds, s.id];
+              norm.serverIds = norm.serverIds.filter((x) => x !== s.id);
+            } else {
+              norm.serverIds = norm.serverIds.filter((x) => x !== s.id);
+            }
+          }
+          lb.classList.toggle('on', cb.checked);
+          lb.classList.toggle('tp-excluded', derived && !cb.checked);
+          refreshTpSummary();
+        });
+        lb.append(cb, s.name);
+        sec.appendChild(lb);
+      });
+      sbox.appendChild(sec);
+    });
+  };
+  renderMachines();
+
+  const refreshTpSummary = () => {
+    const matched = targetServers(norm).map((s) => s.name);
+    $('tp-summary').innerHTML = `命中 <b>${matched.length} 台</b>：${matched.join('、') || '无'}`;
+  };
+  refreshTpSummary();
+
+  $('tp-modal-mask')._norm = norm;
+  $('tp-modal-mask').classList.add('open');
+}
+$('tp-cancel').addEventListener('click', () => $('tp-modal-mask').classList.remove('open'));
+$('tp-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('tp-modal-mask')) $('tp-modal-mask').classList.remove('open');
+});
+$('tp-clear').addEventListener('click', () => {
+  const norm = $('tp-modal-mask')._norm;
+  if (norm) { norm.groups = []; norm.tags = []; norm.serverIds = []; norm.excludeIds = []; }
+  $('tp-modal-mask').querySelectorAll('#tp-groups input, #tp-tags input, #tp-servers input').forEach((cb) => {
+    cb.checked = false;
+    if (cb.parentElement) { cb.parentElement.classList.remove('on'); cb.parentElement.classList.remove('tp-excluded'); }
+  });
+  $('tp-summary').innerHTML = '命中 <b>0 台</b>：无';
+});
+$('tp-ok').addEventListener('click', () => {
+  const norm = $('tp-modal-mask')._norm;
+  if (tpState && norm) {
+    tpState.target.groups = [...norm.groups];
+    tpState.target.tags = [...norm.tags];
+    tpState.target.serverIds = [...norm.serverIds];
+    tpState.target.excludeIds = [...norm.excludeIds];
+    delete tpState.target.mode;
+    delete tpState.target.value;
+    if (tpState.onChange) tpState.onChange();
+  }
+  $('tp-modal-mask').classList.remove('open');
+});
+
+// 模块列上的目标按钮（打开选择子弹窗）
+function buildTargetBox(target, stageNameInput, refresh) {
+  const box = document.createElement('div');
+  box.className = 'stage-tbox';
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'stage-tbtn';
+  const update = () => { btn.textContent = '🖥️ ' + targetSummary(target); };
+  update();
+  box._update = update;
+  btn.addEventListener('click', () => openTargetPicker(target, stageNameInput ? stageNameInput.value : '', update));
+  box.appendChild(btn);
+  return box;
+}
+
+// 步骤卡片（可拖拽换序：抓 ⠿ 才触发，避免与输入冲突）
+// 步骤类型：command=执行命令；file=覆盖写入指定文件（内容取运行前预设或此处配置的默认内容）
+// 两种类型都可勾选「执行前可修改预设」：点「运行」时先统一确认/填写，运行中不再暂停
+function addStepCard(stepsBox, step) {
+  step = step || {};
+  const card = document.createElement('div');
+  card.className = 'step-card';
+
+  const head = document.createElement('div');
+  head.className = 'step-head';
+  const grip = document.createElement('span');
+  grip.className = 'stage-grip'; grip.textContent = '⠿'; grip.title = '拖拽调整步骤顺序';
+  grip.addEventListener('mousedown', () => { card.draggable = true; });
+  card.addEventListener('dragend', () => { card.draggable = false; renumberStages(); });
+  const no = document.createElement('span'); no.className = 'step-no';
+  const inName = document.createElement('input');
+  inName.type = 'text'; inName.placeholder = '步骤名'; inName.value = step.name || '';
+  const del = document.createElement('button');
+  del.type = 'button'; del.className = 'mini danger'; del.textContent = '✕';
+  del.addEventListener('click', () => { card.remove(); renumberStages(); });
+  head.append(grip, no, inName, del);
+
+  // 类型分段切换（不用下拉框：一眼看清两种类型，点一下即切换）
+  const seg = document.createElement('div');
+  seg.className = 'type-seg';
+  const syncType = () => {
+    const isFile = card.dataset.type === 'file';
+    seg.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === card.dataset.type));
+    cmd.style.display = isFile ? 'none' : '';
+    cond.style.display = isFile ? 'none' : '';
+    fpRow.style.display = isFile ? '' : 'none';
+    content.style.display = isFile ? '' : 'none';
+    optTimeout.lb.style.display = isFile ? 'none' : ''; // 步骤超时只对命令步骤生效
+  };
+  [['command', '⚙ 命令'], ['file', '📝 写文件']].forEach(([v, t]) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.dataset.v = v; b.textContent = t;
+    b.addEventListener('click', () => { card.dataset.type = v; syncType(); });
+    seg.appendChild(b);
+  });
+
+  const cmd = document.createElement('textarea');
+  cmd.className = 'sc-cmd'; cmd.placeholder = '命令（可多行/多条拼接，支持 {{server.ip}} {{date}} 等变量）'; cmd.spellcheck = false;
+  cmd.value = step.command || '';
+
+  // 目标文件路径 + 远程浏览（用该模块第一台目标机器的 SFTP 列目录）
+  const fpRow = document.createElement('div');
+  fpRow.className = 'fp-row';
+  const filePath = document.createElement('input');
+  filePath.type = 'text'; filePath.className = 'sc-filepath'; filePath.spellcheck = false;
+  filePath.placeholder = '目标文件绝对路径，如 /root/conf/app.ini';
+  filePath.value = step.filePath || '';
+  const fpBtn = document.createElement('button');
+  fpBtn.type = 'button'; fpBtn.textContent = '📁'; fpBtn.title = '浏览远程目录选择文件';
+  fpBtn.addEventListener('click', () => {
+    const col = card.closest('.stage-col');
+    const t = ($('p-scope').value === 'unified') ? pipelineTarget : (col && col._target);
+    const target = targetServers(t || {})[0];
+    if (!target) { alert('请先为该模块选择目标机器，才能浏览其文件系统'); return; }
+    openFileBrowser(target.id, target.name, (picked) => { filePath.value = picked; });
+  });
+  fpRow.append(filePath, fpBtn);
+
+  const content = document.createElement('textarea');
+  content.className = 'sc-content'; content.spellcheck = false;
+  content.placeholder = '默认写入内容（支持 {{server.ip}} 等变量；未勾选「执行前可修改预设」时按此内容直接覆盖写入）';
+  content.value = step.content || '';
+
+  // 步骤级超时 / 失败重试：默认不勾选 = 沿用全局超时、失败即止
+  const opts = document.createElement('div');
+  opts.className = 'step-opts';
+  const mkOpt = (cbClass, numClass, label1, label2, numAttrs, checked, numVal) => {
+    const lb = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.className = cbClass; cb.checked = !!checked;
+    const num = document.createElement('input');
+    num.type = 'number'; num.className = numClass; Object.assign(num, numAttrs); num.value = numVal;
+    num.disabled = !cb.checked;
+    cb.addEventListener('change', () => { num.disabled = !cb.checked; });
+    lb.append(cb, document.createTextNode(label1), num, document.createTextNode(label2));
+    return { lb, cb, num };
+  };
+  const optTimeout = mkOpt('opt-timeout', 'opt-timeout-sec', '⏱ 超时 ', ' 秒', { min: 1, max: 86400 }, step.timeoutMs > 0, step.timeoutMs > 0 ? Math.round(step.timeoutMs / 1000) : 30);
+  const optRetry = mkOpt('opt-retry', 'opt-retry-n', '↻ 失败重试 ', ' 次', { min: 1, max: 10 }, step.retries > 0, step.retries > 0 ? step.retries : 2);
+  opts.append(optTimeout.lb, optRetry.lb);
+
+  const editRow = document.createElement('label');
+  editRow.className = 'step-editable';
+  editRow.title = '勾选后点「运行」时先统一确认/填写这一步（命令可改默认值、写文件可填内容），运行中不再暂停等待';
+  const editCb = document.createElement('input');
+  editCb.type = 'checkbox'; editCb.checked = !!step.editable;
+  editRow.append(editCb, document.createTextNode('✏️ 执行前可修改预设（运行前统一填写确认）'));
+
+  const cond = document.createElement('div');
+  cond.className = 'step-cond';
+  const sel = document.createElement('select');
+  COND_OPTS.forEach(([v, t]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = t;
+    sel.appendChild(o);
+  });
+  sel.value = (step.condition && step.condition.type) || 'any';
+  const inVal = document.createElement('input');
+  inVal.type = 'text'; inVal.spellcheck = false;
+  inVal.value = (step.condition && step.condition.value) || '';
+  const syncVal = () => {
+    const needVal = ['contains', 'equals', 'command'].includes(sel.value);
+    inVal.disabled = !needVal;
+    inVal.placeholder = sel.value === 'command' ? '判断命令（stdin=输出）' : '判断内容';
+  };
+  sel.addEventListener('change', syncVal);
+  syncVal();
+  cond.append(sel, inVal);
+
+  card.dataset.type = step.type === 'file' ? 'file' : 'command';
+  syncType();
+  card.append(head, seg, cmd, fpRow, content, cond, opts, editRow);
+  stepsBox.appendChild(card);
+}
+
+// 步骤纵向拖拽（每个模块自己的步骤容器内）
+function attachStepDrag(stepsBox) {
+  let dragEl = null;
+  stepsBox.addEventListener('dragstart', (e) => {
+    const card = e.target.closest('.step-card');
+    if (!card) return;
+    dragEl = card;
+    card.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    try { e.dataTransfer.setData('text/plain', ''); } catch (_) {}
+  });
+  stepsBox.addEventListener('dragend', () => {
+    if (dragEl) dragEl.classList.remove('dragging');
+    dragEl = null;
+    renumberStages();
+  });
+  stepsBox.addEventListener('dragover', (e) => {
+    if (!dragEl || !dragEl.isConnected) { dragEl = null; return; }
+    e.preventDefault();
+    const cards = [...stepsBox.querySelectorAll('.step-card')].filter((c) => c !== dragEl);
+    const next = cards.find((c) => e.clientY < c.getBoundingClientRect().top + c.offsetHeight / 2);
+    if (next) stepsBox.insertBefore(dragEl, next);
+    else stepsBox.appendChild(dragEl);
+  });
+}
+
+// 模块列
+function addStageColumn(stage) {
+  stage = stage || {};
+  const col = document.createElement('div');
+  col.className = 'stage-col';
+  const t = stage.target || {};
+  const target = { groups: [...(t.groups || [])], tags: [...(t.tags || [])], serverIds: [...(t.serverIds || [])], excludeIds: [...(t.excludeIds || [])] };
+  col._target = target;
+
+  const head = document.createElement('div');
+  head.className = 'stage-head';
+  const grip = document.createElement('span');
+  grip.className = 'stage-grip'; grip.textContent = '⠿'; grip.title = '拖拽调整模块顺序';
+  grip.addEventListener('mousedown', () => { col.draggable = true; }); // 抓握柄才可拖，避免误拖输入框
+  const no = document.createElement('span'); no.className = 'stage-no';
+  const inName = document.createElement('input');
+  inName.type = 'text'; inName.placeholder = '模块名'; inName.value = stage.name || '';
+  const del = document.createElement('button');
+  del.type = 'button'; del.className = 'mini danger'; del.textContent = '✕';
+  del.addEventListener('click', () => { col.remove(); renumberStages(); });
+  head.append(grip, no, inName, del);
+
+  const tbox = buildTargetBox(target, inName);
+
+  const stepsBox = document.createElement('div');
+  stepsBox.className = 'stage-steps';
+  attachStepDrag(stepsBox);
+  (stage.steps && stage.steps.length ? stage.steps : [null]).forEach((st) => addStepCard(stepsBox, st));
+
+  const addBtn = document.createElement('button');
+  addBtn.type = 'button'; addBtn.className = 'stage-addstep'; addBtn.textContent = '＋ 添加步骤';
+  addBtn.addEventListener('click', () => { addStepCard(stepsBox, null); renumberStages(); });
+
+  col.append(head, tbox, stepsBox, addBtn);
+  const flow = $('p-stages');
+  flow.insertBefore(col, flow.querySelector('.stage-addcol'));
+  renumberStages();
+}
+
+// 模块列横向拖拽排序（抓握柄触发 draggable；步骤卡的拖拽不在此处理）
+let stDragEl = null;
+$('p-stages').addEventListener('dragstart', (e) => {
+  if (e.target.closest('.step-card')) return; // 步骤拖拽交给步骤容器自己的处理器
+  const col = e.target.closest('.stage-col');
+  if (!col) return;
+  stDragEl = col;
+  col.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'move';
+  try { e.dataTransfer.setData('text/plain', ''); } catch (_) {}
+});
+$('p-stages').addEventListener('dragend', () => {
+  if (stDragEl) { stDragEl.classList.remove('dragging'); stDragEl.draggable = false; }
+  stDragEl = null;
+  renumberStages();
+});
+$('p-stages').addEventListener('dragover', (e) => {
+  if (!stDragEl || !stDragEl.isConnected) { stDragEl = null; return; } // 元素已被删除则复位
+  e.preventDefault();
+  const cols = [...$('p-stages').querySelectorAll('.stage-col')].filter((c) => c !== stDragEl);
+  const next = cols.find((c) => e.clientX < c.getBoundingClientRect().left + c.offsetWidth / 2);
+  const flow = $('p-stages');
+  if (next) flow.insertBefore(stDragEl, next);
+  else flow.insertBefore(stDragEl, flow.querySelector('.stage-addcol'));
+});
+
+function lastStageTargetCopy() {
+  const cols = [...$('p-stages').querySelectorAll('.stage-col')];
+  const last = cols[cols.length - 1];
+  if (!last || !last._target) return null;
+  const t = last._target;
+  return { groups: [...(t.groups || [])], tags: [...(t.tags || [])], serverIds: [...(t.serverIds || [])] };
+}
+
+let pipelineTarget = { groups: [], tags: [], serverIds: [] }; // 统一目标模式下的流水线级目标
+
+function applyScope() {
+  const unified = $('p-scope').value === 'unified';
+  $('pe-unified').style.display = unified ? '' : 'none';
+  $('p-stages').classList.toggle('unified', unified);
+}
+$('p-scope').addEventListener('change', applyScope);
+
+// cron「下次运行」预览：输入防抖后问后端（同一套解析逻辑）
+let nextRunTimer = null;
+function refreshNextRun() {
+  if (nextRunTimer) clearTimeout(nextRunTimer);
+  nextRunTimer = setTimeout(async () => {
+    const el = $('p-next-run');
+    const expr = $('p-schedule').value.trim();
+    if (!expr) { el.className = 'form-msg'; el.textContent = '未设置定时（仅手动运行）'; return; }
+    try {
+      const r = await fetch('/api/cron/preview?expr=' + encodeURIComponent(expr));
+      const d = await r.json();
+      if (!r.ok) { el.className = 'form-msg bad'; el.textContent = '✗ ' + (d.error || '表达式不合法'); return; }
+      el.className = 'form-msg ok';
+      el.textContent = '下次：' + (d.next || []).map((iso) => {
+        const dt = new Date(iso);
+        const p2 = (n) => String(n).padStart(2, '0');
+        return `${p2(dt.getMonth() + 1)}-${p2(dt.getDate())} ${p2(dt.getHours())}:${p2(dt.getMinutes())}`;
+      }).join(' · ');
+    } catch (e) {
+      el.className = 'form-msg bad'; el.textContent = e.message;
+    }
+  }, 400);
+}
+$('p-schedule').addEventListener('input', refreshNextRun);
+
+function openPipeEditor(p) {
+  editingPipeId = p ? p.id : null;
+  $('pipe-title').textContent = p ? '✏️ 编辑流水线：' + p.name : '➕ 新建流水线';
+  $('p-name').value = p ? p.name : '';
+  $('p-schedule').value = (p && p.schedule) || '';
+  refreshNextRun();
+  $('p-scope').value = (p && p.scope) === 'unified' ? 'unified' : 'per-stage';
+  $('p-alert-onfail').checked = !!(p && p.alertOnFail);
+  pipelineTarget = {
+    groups: [...(((p && p.target) || {}).groups || [])],
+    tags: [...(((p && p.target) || {}).tags || [])],
+    serverIds: [...(((p && p.target) || {}).serverIds || [])],
+    excludeIds: [...(((p && p.target) || {}).excludeIds || [])],
+  };
+  const uni = $('pe-unified');
+  uni.innerHTML = '';
+  const lbl = document.createElement('div');
+  lbl.style.cssText = 'font-size:12px;color:var(--muted);margin-bottom:6px';
+  lbl.textContent = '🖥️ 整条流水线的目标机器（所有模块都在这套机器上执行）';
+  const uniBox = buildTargetBox(pipelineTarget, $('p-name'));
+  uni.append(lbl, uniBox);
+
+  const flow = $('p-stages');
+  flow.innerHTML = '';
+  const addCol = document.createElement('div');
+  addCol.className = 'stage-addcol'; addCol.textContent = '＋ 添加模块';
+  addCol.addEventListener('click', () => addStageColumn({ target: lastStageTargetCopy() }));
+  flow.appendChild(addCol);
+  (p ? p.stages : [null]).forEach((st) => addStageColumn(st));
+  const msg = $('p-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  applyScope();
+  location.hash = '#/pipe-edit'; // 整页编辑视图
+}
+$('pe-back').addEventListener('click', () => { location.hash = '#/pipeline'; });
+
+$('btn-new-pipe').addEventListener('click', () => openPipeEditor(null));
+$('btn-refresh-pipes').addEventListener('click', loadPipes);
+
+$('p-save').addEventListener('click', async () => {
+  const msg = $('p-msg');
+  msg.className = 'form-msg';
+  const stages = [...$('p-stages').querySelectorAll('.stage-col')].map((col) => ({
+    name: col.querySelector('.stage-head input').value,
+    target: col._target || { groups: [], tags: [], serverIds: [] },
+    steps: [...col.querySelectorAll('.step-card')].map((card) => {
+      const type = card.dataset.type === 'file' ? 'file' : 'command';
+      const toCb = card.querySelector('.opt-timeout');
+      const toSec = parseInt(card.querySelector('.opt-timeout-sec').value, 10);
+      const rtCb = card.querySelector('.opt-retry');
+      const rtN = parseInt(card.querySelector('.opt-retry-n').value, 10);
+      return {
+        name: card.querySelector('.step-head input').value,
+        type,
+        command: type === 'file' ? '' : card.querySelector('.sc-cmd').value,
+        filePath: type === 'file' ? card.querySelector('.sc-filepath').value : '',
+        content: type === 'file' ? card.querySelector('.sc-content').value : '',
+        editable: card.querySelector('.step-editable input').checked,
+        timeoutMs: (type === 'command' && toCb.checked && toSec > 0) ? Math.round(toSec * 1000) : 0,
+        retries: rtCb.checked && rtN > 0 ? rtN : 0,
+        condition: type === 'file'
+          ? { type: 'any', value: '' }
+          : { type: card.querySelector('.step-cond select').value, value: card.querySelector('.step-cond input').value },
+      };
+    }),
+  }));
+  const body = { name: $('p-name').value, scope: $('p-scope').value, schedule: $('p-schedule').value, alertOnFail: $('p-alert-onfail').checked, target: pipelineTarget, stages };
+  msg.textContent = '保存中…';
+  try {
+    const url = editingPipeId ? '/api/pipelines/' + encodeURIComponent(editingPipeId) : '/api/pipelines';
+    const r = await fetch(url, {
+      method: editingPipeId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '保存失败'; return; }
+    await loadPipes();
+    location.hash = '#/pipeline'; // 保存成功回到流水线列表
+  } catch (e) {
+    msg.className = 'form-msg bad'; msg.textContent = e.message;
+  }
+});
+
+// ---- 运行 ----
+function prBlock(sid) {
+  return document.querySelector(`.pr-server[data-sid="${sid}"]`);
+}
+
+// 点「运行」：有勾选「执行前可修改预设」的步骤时，先弹窗统一收集（CI/CD 运行前填参数的思路），
+// 全部确认后才按这个版本开始跑——即使流水线后面没执行到这些步骤也先填好，运行中不再暂停等待。
+// 命令步骤可勾「记住本次填写」：按流水线 id 存 localStorage，下次预填优先用上次填写。
+let psPending = null; // { pipe, fields: Map<步骤id, textarea>, mems: Map<步骤id, checkbox>, btn }
+const psStoreKey = (pid) => 'pipeLastPresets:' + pid;
+function loadLastPresets(pid) {
+  try { return JSON.parse(localStorage.getItem(psStoreKey(pid)) || '{}') || {}; } catch (_) { return {}; }
+}
+function tryRunPipeline(p, btn) {
+  const marked = [];
+  (p.stages || []).forEach((st, si) => (st.steps || []).forEach((step, i) => {
+    if (step.editable) marked.push({ si, i, step });
+  }));
+  if (!marked.length) return runPipeline(p, {}, btn);
+  $('ps-title').textContent = '✏️ 执行前可修改预设 — ' + p.name;
+  const box = $('ps-items');
+  box.innerHTML = '';
+  const fields = new Map();
+  const mems = new Map();
+  const last = loadLastPresets(p.id);
+  marked.forEach(({ si, i, step }) => {
+    const isFile = step.type === 'file';
+    const item = document.createElement('div');
+    item.className = 'ps-item';
+    const label = document.createElement('div');
+    label.className = 'ps-label';
+    label.textContent = `${isFile ? '📝' : '✏️'} 模块${si + 1}·步骤${i + 1}「${step.name}」`;
+    const sub = document.createElement('span');
+    sub.className = 'ps-sub';
+    sub.textContent = isFile ? `覆盖写入 ${step.filePath}` : '确认或修改命令';
+    label.appendChild(sub);
+    const ta = document.createElement('textarea');
+    ta.spellcheck = false;
+    ta.rows = isFile ? 5 : 2;
+    // 预填：命令步骤优先上次填写（写文件步骤不保留上次内容，每次从默认开始）
+    ta.value = isFile ? (step.content || '') : (last[step.id] != null ? last[step.id] : (step.command || ''));
+    ta.placeholder = isFile ? '要覆盖写入该文件的内容' : '命令';
+    item.append(label, ta);
+    if (!isFile) {
+      const mem = document.createElement('label');
+      mem.className = 'ps-remember';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = last[step.id] != null; // 上次记过则默认续记
+      mem.append(cb, document.createTextNode('记住本次填写（下次运行预填）'));
+      item.appendChild(mem);
+      mems.set(step.id, cb);
+    }
+    box.appendChild(item);
+    fields.set(step.id, ta);
+  });
+  psPending = { pipe: p, fields, mems, btn };
+  $('ps-modal-mask').classList.add('open');
+  const first = box.querySelector('textarea');
+  if (first) first.focus();
+}
+$('ps-cancel').addEventListener('click', () => {
+  psPending = null;
+  $('ps-modal-mask').classList.remove('open');
+});
+$('ps-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('ps-modal-mask')) {
+    psPending = null;
+    $('ps-modal-mask').classList.remove('open');
+  }
+});
+$('ps-run').addEventListener('click', () => {
+  if (!psPending) return;
+  const presets = {};
+  psPending.fields.forEach((ta, sid) => { presets[sid] = ta.value; });
+  const { pipe: p, fields, mems, btn } = psPending;
+  // 只记住命令步骤且勾选了「记住本次填写」的内容（纯文本，本机 localStorage）
+  const last = {};
+  mems.forEach((cb, sid) => { if (cb.checked) last[sid] = fields.get(sid).value; });
+  try {
+    if (Object.keys(last).length) localStorage.setItem(psStoreKey(p.id), JSON.stringify(last));
+    else localStorage.removeItem(psStoreKey(p.id));
+  } catch (_) { /* 存储失败不影响运行 */ }
+  psPending = null;
+  $('ps-modal-mask').classList.remove('open');
+  runPipeline(p, presets, btn);
+});
+
+async function runPipeline(p, presets, btn) {
+  const body = $('pr-body');
+  body.innerHTML = '<div class="empty">连接中…</div>';
+  $('pr-title').textContent = '▶ 运行：' + p.name;
+  $('pipe-run-modal-mask').classList.add('open');
+  if (prCtrl) prCtrl.abort();
+  prCtrl = new AbortController();
+
+  // 显式停止：中止请求（后端会关闭远端命令）并给出提示；运行按钮在运行期间置灰防双击
+  let stoppedByUser = false;
+  const stopBtn = $('pr-stop');
+  stopBtn.style.display = '';
+  stopBtn.onclick = () => { stoppedByUser = true; prCtrl.abort(); };
+  const finishUi = () => {
+    stopBtn.style.display = 'none';
+    stopBtn.onclick = null;
+    if (btn) { btn.disabled = false; btn.textContent = '▶ 运行'; }
+    refreshAlertBadge(); // 运行结束可能产生告警事件，立即刷新侧边栏红点
+  };
+  if (btn) { btn.disabled = true; btn.textContent = '运行中…'; }
+
+  const append = (sid, text, cls) => {
+    const blk = prBlock(sid);
+    if (!blk) return;
+    const out = blk.querySelector('.pr-out');
+    if (!cls) {
+      // stdout：ANSI 颜色渲染（渲染器挂在输出框上，跨 chunk 保持样式状态）
+      out._ansiR = out._ansiR || createAnsiRenderer();
+      out.appendChild(out._ansiR.push(text));
+    } else {
+      const span = document.createElement('span');
+      span.className = cls; // hdr/err 为界面自本着色
+      span.textContent = text;
+      out.appendChild(span);
+    }
+    out.scrollTop = out.scrollHeight;
+  };
+  const setState = (sid, text, color) => {
+    const blk = prBlock(sid);
+    if (!blk) return;
+    const st = blk.querySelector('[data-role="state"]');
+    st.textContent = text;
+    st.style.color = color || '';
+  };
+
+  try {
+    const resp = await fetch('/api/pipelines/' + encodeURIComponent(p.id) + '/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ presets: presets || {} }),
+      signal: prCtrl.signal,
+    });
+    if (!resp.ok) {
+      const d = await resp.json().catch(() => ({}));
+      finishUi();
+      $('pr-body').innerHTML = `<div class="empty">${d.error || '运行失败'}</div>`;
+      return;
+    }
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+    const stageNames = [];
+    const stepNames = {};
+    const badgeOf = (sid, si, i) => {
+      const blk = prBlock(sid);
+      return blk ? blk.querySelector(`.pr-node[data-stage="${si}"][data-step="${i}"]`) : null;
+    };
+    const handle = (ev) => {
+      const sid = ev.serverId;
+      switch (ev.type) {
+        case 'run-start': {
+          body.innerHTML = '';
+          ev.stages.forEach((st, si) => {
+            stageNames[si] = st.name;
+            stepNames[si] = st.steps.map((x) => x.name);
+          });
+          ev.servers.forEach((s) => {
+            const blk = document.createElement('div');
+            blk.className = 'pr-server'; blk.dataset.sid = s.id;
+            const head = document.createElement('div');
+            head.className = 'pr-head';
+            const nm = document.createElement('span');
+            nm.className = 'srv-name'; nm.textContent = s.name;
+            const nodesBox = document.createElement('span');
+            nodesBox.className = 'pr-nodes';
+            ev.stages.forEach((st, si) => {
+              if (!st.targets.includes(s.id)) return;
+              const grp = document.createElement('span');
+              grp.className = 'pr-node';
+              grp.style.cssText = 'background:rgba(79,140,255,.08);cursor:default';
+              grp.textContent = `📦${si + 1}.${st.name}`;
+              nodesBox.appendChild(grp);
+              st.steps.forEach((stp, i) => {
+                const b = document.createElement('span');
+                b.className = 'pr-node'; b.dataset.stage = si; b.dataset.step = i;
+                b.textContent = `${si + 1}.${i + 1} ${stp.name}` + (stp.editable ? ' ✏️' : '') + (stp.type === 'file' ? ' 📝' : '');
+                b.title = stp.name + (stp.editable ? '（执行前可修改预设）' : '') + (stp.type === 'file' ? '（覆盖写文件）' : '');
+                nodesBox.appendChild(b);
+              });
+            });
+            const state = document.createElement('span');
+            state.className = 'pr-state'; state.dataset.role = 'state'; state.textContent = '等待…';
+            head.append(nm, nodesBox, state);
+            const out = document.createElement('pre');
+            out.className = 'pr-out';
+            blk.append(head, out);
+            body.appendChild(blk);
+          });
+          break;
+        }
+        case 'node-start': {
+          const b = badgeOf(sid, ev.stage, ev.step);
+          if (b) b.className = 'pr-node running';
+          append(sid, `\n── 模块${ev.stage + 1}·步骤${ev.step + 1}：${(stepNames[ev.stage] || [])[ev.step] || ''}${ev.attempt > 1 ? `（第 ${ev.attempt} 次尝试）` : ''} ──\n`, 'hdr');
+          if (ev.command != null) append(sid, `$ ${ev.command}\n`, 'hdr');
+          if (ev.filePath != null) append(sid, `📝 覆盖写入 ${ev.filePath}\n`, 'hdr');
+          setState(sid, `执行中：模块${ev.stage + 1}·步骤${ev.step + 1}`, 'var(--accent)');
+          break;
+        }
+        case 'node-retry': {
+          const b = badgeOf(sid, ev.stage, ev.step);
+          if (b) b.className = 'pr-node running';
+          append(sid, `↻ 第 ${ev.attempt} 次尝试失败（${ev.reason || '未知原因'}），重试中…\n`, 'hdr');
+          break;
+        }
+        case 'stdout': append(sid, ev.data); break;
+        case 'stderr': append(sid, ev.data, 'err'); break;
+        case 'node-check': append(sid, `· 判断命令: ${ev.command}\n`, 'hdr'); break;
+        case 'node-result': {
+          const b = badgeOf(sid, ev.stage, ev.step);
+          if (b) b.className = 'pr-node ' + (ev.ok ? 'ok' : 'fail');
+          if (ev.ok) {
+            append(sid, `✓ 步骤${ev.stage + 1}.${ev.step + 1} 成功${ev.code != null ? ` (exit ${ev.code})` : (ev.reason ? ` · ${ev.reason}` : '')}\n`, 'hdr');
+          } else {
+            append(sid, `✗ 步骤${ev.stage + 1}.${ev.step + 1} 失败：${ev.reason || '未知原因'}\n`, 'err');
+          }
+          break;
+        }
+        case 'stage-fail': {
+          const blk = prBlock(sid);
+          if (!blk) break;
+          blk.querySelectorAll('.pr-node[data-stage]').forEach((b) => {
+            if (Number(b.dataset.stage) === ev.stage && Number(b.dataset.step) > ev.step) b.className = 'pr-node skip';
+          });
+          setState(sid, `✗ 失败于模块${ev.stage + 1}·步骤${ev.step + 1}，后续已跳过`, 'var(--red)');
+          break;
+        }
+        case 'node-empty': {
+          document.querySelectorAll('.pr-server .pr-node[data-stage]').forEach((b) => {
+            if (Number(b.dataset.stage) === ev.stage) b.className = 'pr-node fail';
+          });
+          appendAll(`✗ 模块${ev.stage + 1}（${ev.name}）无法执行：${ev.message}\n`, 'err');
+          break;
+        }
+        case 'chain-stop': {
+          const blk = prBlock(sid);
+          if (!blk) break;
+          blk.querySelectorAll('.pr-node[data-stage]').forEach((b) => {
+            if (Number(b.dataset.stage) > ev.failedStage) b.className = 'pr-node skip';
+          });
+          break;
+        }
+        case 'chain-done':
+          setState(sid, '✓ 全部模块完成', 'var(--green)');
+          break;
+      }
+    };
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, i);
+        buf = buf.slice(i + 1);
+        if (!line) continue;
+        try { handle(JSON.parse(line)); } catch (_) {}
+      }
+    }
+    finishUi();
+  } catch (e) {
+    finishUi();
+    if (e.name === 'AbortError') {
+      if (stoppedByUser) {
+        const d = document.createElement('div');
+        d.className = 'empty'; d.textContent = '⏹ 已停止：远端正在执行的命令已终止，后续步骤不再执行';
+        body.prepend(d);
+      }
+    } else {
+      body.innerHTML = body.innerHTML || '';
+      const d = document.createElement('div');
+      d.className = 'empty'; d.textContent = '连接中断: ' + e.message;
+      body.prepend(d);
+    }
+  }
+}
+
+$('pr-close').addEventListener('click', () => {
+  if (prCtrl) prCtrl.abort();
+  $('pipe-run-modal-mask').classList.remove('open');
+});
+$('pipe-run-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('pipe-run-modal-mask')) {
+    if (prCtrl) prCtrl.abort();
+    $('pipe-run-modal-mask').classList.remove('open');
+  }
+});
+
+// ---- 运行历史（data/run-history.json，最近 50 次，含成功/失败/中止）----
+const RH_STATUS = {
+  ok: ['✓ 成功', 'exit0'],
+  fail: ['✗ 失败', 'exitN'],
+  aborted: ['⏹ 已中止', 'timeout'],
+  skipped: ['⏭ 调度跳过', 'timeout'],
+  running: ['• 进行中', 'running'],
+};
+function fmtDur(ms) {
+  if (ms == null) return '';
+  if (ms < 1000) return ms + 'ms';
+  const s = ms / 1000;
+  if (s < 60) return s.toFixed(1) + 's';
+  return Math.floor(s / 60) + ' 分 ' + Math.round(s % 60) + ' 秒';
+}
+
+async function openRunHistory(p) {
+  $('rh-title').textContent = '🕘 运行历史 — ' + p.name;
+  const body = $('rh-body');
+  body.innerHTML = '<div class="empty">加载中…</div>';
+  $('rh-modal-mask').classList.add('open');
+  let runs;
+  try {
+    const r = await fetch('/api/runs?pipelineId=' + encodeURIComponent(p.id));
+    const d = await r.json();
+    runs = d.runs || [];
+  } catch (e) {
+    body.innerHTML = '<div class="empty">加载失败: ' + e.message + '</div>';
+    return;
+  }
+  renderRunList(p, runs);
+}
+
+function renderRunList(p, runs) {
+  const body = $('rh-body');
+  body.innerHTML = '';
+  if (!runs.length) { body.innerHTML = '<div class="empty">还没有运行记录</div>'; return; }
+  const tools = document.createElement('div');
+  tools.className = 'form-actions';
+  const cnt = document.createElement('span');
+  cnt.className = 'form-msg';
+  cnt.textContent = `共 ${runs.length} 次运行（本地保留最近 200 次）`;
+  const spacer = document.createElement('span');
+  spacer.style.flex = '1';
+  const btnClear = document.createElement('button');
+  btnClear.type = 'button'; btnClear.className = 'mini danger'; btnClear.textContent = '🗑 清空全部';
+  btnClear.addEventListener('click', async () => {
+    if (!confirm('确定清空全部运行历史吗？（只影响所有流水线的历史记录，不动流水线本身）')) return;
+    await fetch('/api/runs', { method: 'DELETE' });
+    openRunHistory(p);
+  });
+  tools.append(cnt, spacer, btnClear);
+  body.appendChild(tools);
+
+  runs.forEach((run) => {
+    const row = document.createElement('div');
+    row.className = 'rh-row';
+    const st = RH_STATUS[run.status] || ['未知', ''];
+    const badge = document.createElement('span');
+    badge.className = 'badge ' + st[1]; badge.textContent = st[0];
+    const time = document.createElement('span');
+    time.className = 'rh-time';
+    time.textContent = (run.startedAt || '').replace('T', ' ').slice(0, 19);
+    const trig = document.createElement('span');
+    trig.className = 'mini-tag';
+    trig.textContent = run.trigger === 'schedule' ? '⏰ 定时' : '手动';
+    const meta = document.createElement('span');
+    meta.className = 'rh-meta';
+    meta.textContent = `${fmtDur(run.durationMs)} · ${run.okCount}✓ / ${run.failCount}✗ · ${(run.servers || []).length} 台机器`;
+    row.append(badge, time, trig, meta);
+    row.title = '点击查看详情';
+    row.addEventListener('click', () => showRunDetail(p, run.id));
+    body.appendChild(row);
+  });
+}
+
+async function showRunDetail(p, id) {
+  const body = $('rh-body');
+  body.innerHTML = '<div class="empty">加载中…</div>';
+  let run;
+  try {
+    const r = await fetch('/api/runs/' + encodeURIComponent(id));
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '加载失败');
+    run = d.run;
+  } catch (e) {
+    body.innerHTML = '<div class="empty">' + e.message + '</div>';
+    return;
+  }
+
+  body.innerHTML = '';
+  const tools = document.createElement('div');
+  tools.className = 'form-actions';
+  const btnBack = document.createElement('button');
+  btnBack.type = 'button'; btnBack.textContent = '← 返回列表';
+  btnBack.addEventListener('click', async () => {
+    const r = await (await fetch('/api/runs?pipelineId=' + encodeURIComponent(p.id))).json();
+    renderRunList(p, r.runs || []);
+  });
+  const spacer = document.createElement('span');
+  spacer.style.flex = '1';
+  const btnDel = document.createElement('button');
+  btnDel.type = 'button'; btnDel.className = 'mini danger'; btnDel.textContent = '🗑 删除这条';
+  btnDel.addEventListener('click', async () => {
+    if (!confirm('确定删除这条运行记录吗？')) return;
+    await fetch('/api/runs/' + encodeURIComponent(id), { method: 'DELETE' });
+    const r = await (await fetch('/api/runs?pipelineId=' + encodeURIComponent(p.id))).json();
+    renderRunList(p, r.runs || []);
+  });
+  const st = RH_STATUS[run.status] || ['未知', ''];
+  const badge = document.createElement('span');
+  badge.className = 'badge ' + st[1]; badge.textContent = st[0];
+  tools.append(btnBack, spacer, badge, btnDel);
+  body.appendChild(tools);
+
+  const info = document.createElement('div');
+  info.className = 'rh-meta';
+  info.style.margin = '6px 0 2px';
+  info.textContent = `开始 ${(run.startedAt || '').replace('T', ' ').slice(0, 19)} · 耗时 ${fmtDur(run.durationMs)} · ${run.trigger === 'schedule' ? '⏰ 定时触发' : '手动触发'} · 机器：${(run.servers || []).map((s) => s.name).join('、') || '（无）'}`;
+  body.appendChild(info);
+  if (run.note) {
+    const note = document.createElement('div');
+    note.className = 'rh-meta';
+    note.style.margin = '2px 0 6px';
+    note.textContent = '备注：' + run.note;
+    body.appendChild(note);
+  }
+
+  // 本次使用的预设快照（命令原文 / 文件内容仅记字节数）
+  if ((run.presets || []).length) {
+    const box = document.createElement('div');
+    box.className = 'rh-presets';
+    const t = document.createElement('div');
+    t.innerHTML = '<b>✏️ 本次使用的执行前可修改预设</b>';
+    box.appendChild(t);
+    run.presets.forEach((ps) => {
+      const line = document.createElement('div');
+      const b = document.createElement('b');
+      b.textContent = ps.step + '：';
+      line.append(b, document.createTextNode(ps.value));
+      box.appendChild(line);
+    });
+    body.appendChild(box);
+  }
+
+  // 每步结果
+  const tb = document.createElement('table');
+  tb.className = 'rh-table';
+  tb.innerHTML = '<tr><th>机器</th><th>步骤</th><th>执行内容</th><th>结果</th><th>说明</th><th>耗时</th><th>尝试</th></tr>';
+  (run.results || []).forEach((x) => {
+    const tr = document.createElement('tr');
+    const td = (v) => { const c = document.createElement('td'); c.textContent = v == null ? '' : String(v); return c; };
+    const tdRes = document.createElement('td');
+    tdRes.textContent = x.ok ? '✓' : '✗';
+    tdRes.style.color = x.ok ? 'var(--green)' : 'var(--red)';
+    tr.append(
+      td(x.serverName),
+      td(`${x.stage + 1}.${x.step + 1} ${x.name}`),
+      td(x.type === 'file' ? `📝 写入 ${x.filePath}` : x.command),
+      tdRes,
+      td(x.reason),
+      td(fmtDur(x.durationMs)),
+      td(x.attempt > 1 ? `第 ${x.attempt} 次` : ''));
+    tb.appendChild(tr);
+  });
+  body.appendChild(tb);
+
+  // 每台机器的输出尾部
+  const names = {};
+  (run.servers || []).forEach((s) => { names[s.id] = s.name; });
+  Object.entries(run.outputs || {}).forEach(([sid, tail]) => {
+    const nm = document.createElement('div');
+    nm.className = 'rh-srv-name'; nm.textContent = '🖥 ' + (names[sid] || sid);
+    const pre = document.createElement('pre');
+    pre.className = 'rh-out';
+    const ar = createAnsiRenderer(); // 历史输出同样渲染 ANSI 颜色（一次性）
+    pre.append(ar.push(tail || '（无输出）'), ar.flush());
+    body.append(nm, pre);
+  });
+}
+
+$('rh-close').addEventListener('click', () => $('rh-modal-mask').classList.remove('open'));
+$('rh-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('rh-modal-mask')) $('rh-modal-mask').classList.remove('open');
+});
+
+// ---- 远程目录浏览器（写文件步骤 / 远程文件编辑选路径）----
+let fbState = null; // { serverId, serverName, onPick }
+function openFileBrowser(serverId, serverName, onPick) {
+  fbState = { serverId, onPick };
+  $('fb-title').textContent = '📁 选择远程文件 — ' + (serverName || serverId);
+  $('fb-modal-mask').classList.add('open');
+  fbLoad('/');
+}
+async function fbLoad(p) {
+  if (!fbState) return;
+  const list = $('fb-list');
+  $('fb-msg').className = 'form-msg';
+  $('fb-msg').textContent = '读取中…';
+  $('fb-path').value = p;
+  list.innerHTML = '';
+  try {
+    const r = await fetch('/api/fs?serverId=' + encodeURIComponent(fbState.serverId) + '&path=' + encodeURIComponent(p));
+    const d = await r.json();
+    if (!r.ok) {
+      $('fb-msg').className = 'form-msg bad';
+      $('fb-msg').textContent = d.error || '读取失败';
+      return;
+    }
+    $('fb-msg').className = 'form-msg';
+    $('fb-msg').textContent = '点击 📁 进入目录，点击文件名选用；也可直接改路径前往。';
+    d.dirs.forEach((name) => {
+      const item = document.createElement('div');
+      item.className = 'fb-item';
+      const ico = document.createElement('span');
+      ico.className = 'fb-ico'; ico.textContent = '📁';
+      const nm = document.createElement('span');
+      nm.textContent = name;
+      item.append(ico, nm);
+      item.addEventListener('click', () => fbLoad(d.path === '/' ? '/' + name : d.path + '/' + name));
+      list.appendChild(item);
+    });
+    d.files.forEach((name) => {
+      const item = document.createElement('div');
+      item.className = 'fb-item';
+      const ico = document.createElement('span');
+      ico.className = 'fb-ico'; ico.textContent = '📄';
+      const nm = document.createElement('span');
+      nm.textContent = name;
+      const sel = document.createElement('span');
+      sel.className = 'fb-sel'; sel.textContent = '选用 →';
+      item.append(ico, nm, sel);
+      item.addEventListener('click', () => {
+        const full = d.path === '/' ? '/' + name : d.path + '/' + name;
+        if (fbState && fbState.onPick) fbState.onPick(full);
+        fbState = null;
+        $('fb-modal-mask').classList.remove('open');
+      });
+      list.appendChild(item);
+    });
+    if (!d.dirs.length && !d.files.length) {
+      list.innerHTML = '<div class="empty" style="padding:24px 0">（空目录）</div>';
+    }
+  } catch (e) {
+    $('fb-msg').className = 'form-msg bad';
+    $('fb-msg').textContent = e.message;
+  }
+}
+$('fb-cancel').addEventListener('click', () => {
+  fbState = null;
+  $('fb-modal-mask').classList.remove('open');
+});
+$('fb-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('fb-modal-mask')) {
+    fbState = null;
+    $('fb-modal-mask').classList.remove('open');
+  }
+});
+$('fb-up').addEventListener('click', () => {
+  const p = $('fb-path').value.replace(/\/+$/, '');
+  fbLoad(p.replace(/[^/]*$/, '') || '/');
+});
+$('fb-go').addEventListener('click', () => fbLoad($('fb-path').value.trim() || '/'));
+$('fb-path').addEventListener('keydown', (e) => { if (e.key === 'Enter') fbLoad($('fb-path').value.trim() || '/'); });
+
+// 远程文件编辑弹窗的 📁
+$('file-browse').addEventListener('click', () => {
+  if (!fileEditServer) return;
+  openFileBrowser(fileEditServer.id, fileEditServer.name, (picked) => {
+    $('file-path').value = picked;
+    $('file-path').focus();
+  });
+});
+
+// ---- 多机文件对比（配置漂移检测）----
+// 行级 diff（LCS）：返回 [{t:'='|'-'|'+', s}]，基准行 '-'、对方行 '+'；超大文件退化为整体增删
+function lineDiff(aText, bText) {
+  const a = String(aText).split('\n');
+  const b = String(bText).split('\n');
+  if (a.length * b.length > 4e6) {
+    return a.map((s) => ({ t: '-', s })).concat(b.map((s) => ({ t: '+', s })));
+  }
+  const n = a.length;
+  const m = b.length;
+  const dp = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+    }
+  }
+  const ops = [];
+  let i = 0;
+  let j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { ops.push({ t: '=', s: a[i] }); i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { ops.push({ t: '-', s: a[i] }); i++; }
+    else { ops.push({ t: '+', s: b[j] }); j++; }
+  }
+  while (i < n) ops.push({ t: '-', s: a[i++] });
+  while (j < m) ops.push({ t: '+', s: b[j++] });
+  return ops;
+}
+
+function openFileCompare() {
+  const box = $('fc-servers');
+  box.innerHTML = '';
+  if (!servers.length) {
+    box.innerHTML = '<span class="al-sub">还没有服务器，请先在「⚙ 服务器管理」添加</span>';
+  }
+  servers.forEach((s) => {
+    const lb = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = s.id;
+    lb.append(cb, document.createTextNode(s.name));
+    lb.title = `${s.username}@${s.host}`;
+    box.appendChild(lb);
+  });
+  $('fc-result').innerHTML = '';
+  $('fc-modal-mask').classList.add('open');
+}
+$('btn-compare').addEventListener('click', openFileCompare);
+$('fc-close').addEventListener('click', () => $('fc-modal-mask').classList.remove('open'));
+$('fc-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('fc-modal-mask')) $('fc-modal-mask').classList.remove('open');
+});
+$('fc-browse').addEventListener('click', () => {
+  const first = [...document.querySelectorAll('#fc-servers input:checked')][0];
+  if (!first) { alert('请先勾选一台机器，才能浏览它的文件系统'); return; }
+  const s = servers.find((x) => x.id === first.value);
+  openFileBrowser(s.id, s.name, (picked) => { $('fc-path').value = picked; });
+});
+$('fc-run').addEventListener('click', async () => {
+  const ids = [...document.querySelectorAll('#fc-servers input:checked')].map((x) => x.value);
+  const path = $('fc-path').value.trim();
+  const box = $('fc-result');
+  if (ids.length < 2) { box.innerHTML = '<div class="form-msg bad" style="padding:2px 0">至少勾选两台机器才有对比意义</div>'; return; }
+  if (!path) { box.innerHTML = '<div class="form-msg bad" style="padding:2px 0">请填写文件绝对路径</div>'; return; }
+  box.innerHTML = '<div class="empty" style="padding:14px 0">读取中…</div>';
+  let d;
+  try {
+    const r = await fetch('/api/file/compare', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ serverIds: ids, path }),
+    });
+    d = await r.json();
+    if (!r.ok) { box.innerHTML = `<div class="form-msg bad" style="padding:2px 0">${d.error || '读取失败'}</div>`; return; }
+  } catch (e) {
+    box.innerHTML = `<div class="form-msg bad" style="padding:2px 0">${e.message}</div>`;
+    return;
+  }
+  renderCompareResult(d, ids);
+});
+
+function renderCompareResult(d, ids) {
+  const box = $('fc-result');
+  box.innerHTML = '';
+  const ordered = ids.map((id) => (d.files || []).find((f) => f.serverId === id)).filter(Boolean);
+  const okFiles = ordered.filter((f) => f.content != null);
+  const errFiles = ordered.filter((f) => f.error);
+
+  if (!okFiles.length) {
+    box.innerHTML = '<div class="empty">没有一台机器能读取该文件（见下方错误）</div>';
+  } else {
+    // 多数派内容作为基准（全部不同则取第一台）
+    const groups = new Map();
+    okFiles.forEach((f) => {
+      if (!groups.has(f.content)) groups.set(f.content, []);
+      groups.get(f.content).push(f);
+    });
+    let baseline = null;
+    let baseGroup = [];
+    groups.forEach((list) => {
+      if (!baseline || list.length > baseGroup.length) { baseline = list[0].content; baseGroup = list; }
+    });
+
+    const sum = document.createElement('div');
+    sum.className = 'fc-sum';
+    if (baseGroup.length === okFiles.length) {
+      sum.innerHTML = `<b>✓ 全部一致</b>（${okFiles.length} 台：${okFiles.map((f) => f.serverName).join('、')}）`;
+    } else {
+      sum.innerHTML = `基准 = 内容相同的多数派（<b>${baseGroup.length}</b>/${okFiles.length} 台：${baseGroup.map((f) => f.serverName).join('、')}），与基准不一致的 <b style="color:var(--red)">${okFiles.length - baseGroup.length}</b> 台：`;
+    }
+    box.appendChild(sum);
+
+    // 漂移机器：对基准做行级 diff（- 为基准独有，+ 为该机独有）
+    okFiles.forEach((f) => {
+      if (f.content === baseline) return;
+      const det = document.createElement('details');
+      det.open = true;
+      det.style.marginTop = '8px';
+      const head = document.createElement('summary');
+      head.style.cssText = 'cursor:pointer;font-weight:600;font-size:13px;padding:4px 0';
+      head.textContent = `✗ ${f.serverName}（与基准不一致）`;
+      det.appendChild(head);
+      const df = document.createElement('div');
+      df.className = 'df-box';
+      const ops = lineDiff(baseline, f.content);
+      let runLines = [];
+      const emitSame = () => {
+        if (!runLines.length) return;
+        if (runLines.length > 4) {
+          const s = document.createElement('span');
+          s.className = 'df-same';
+          s.textContent = `⋯ ${runLines.length} 行一致`;
+          df.appendChild(s);
+        } else {
+          runLines.forEach((txt) => {
+            const s = document.createElement('span');
+            s.className = 'df-line';
+            s.style.color = 'var(--muted)';
+            s.textContent = '  ' + txt;
+            df.appendChild(s);
+          });
+        }
+        runLines = [];
+      };
+      ops.forEach((op) => {
+        if (op.t === '=') { runLines.push(op.s); return; }
+        emitSame();
+        const s = document.createElement('span');
+        s.className = 'df-line ' + (op.t === '-' ? 'df-del' : 'df-add');
+        s.textContent = (op.t === '-' ? '- ' : '+ ') + op.s;
+        df.appendChild(s);
+      });
+      emitSame();
+      det.appendChild(df);
+      box.appendChild(det);
+    });
+  }
+
+  // 读取失败的机器
+  errFiles.forEach((f) => {
+    const row = document.createElement('div');
+    row.className = 'al-sub';
+    row.style.cssText = 'margin-top:8px;color:var(--red)';
+    row.textContent = `✗ ${f.serverName}：${f.error}`;
+    box.appendChild(row);
+  });
+}
+
+// ---- 备份 / 恢复 ----
+$('btn-backup').addEventListener('click', () => {
+  const msg = $('bk-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('bk-modal-mask').classList.add('open');
+});
+$('bk-close').addEventListener('click', () => $('bk-modal-mask').classList.remove('open'));
+$('bk-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('bk-modal-mask')) $('bk-modal-mask').classList.remove('open');
+});
+$('bk-export').addEventListener('click', async () => {
+  const include = $('bk-include-servers').checked ? '1' : '0';
+  try {
+    const r = await fetch('/api/backup/export?includeServers=' + include);
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      const msg = $('bk-msg');
+      msg.className = 'form-msg bad'; msg.textContent = d.error || '导出失败';
+      return;
+    }
+    const blob = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'koala-backup-' + new Date().toISOString().slice(0, 10).replace(/-/g, '') + '.json';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    const msg = $('bk-msg');
+    msg.className = 'form-msg ok'; msg.textContent = '已导出';
+  } catch (e) {
+    const msg = $('bk-msg');
+    msg.className = 'form-msg bad'; msg.textContent = e.message;
+  }
+});
+$('bk-import').addEventListener('click', async () => {
+  const msg = $('bk-msg');
+  const f = $('bk-file').files[0];
+  if (!f) { msg.className = 'form-msg bad'; msg.textContent = '请先选择备份 JSON 文件'; return; }
+  let data;
+  try { data = JSON.parse(await f.text()); } catch (e) {
+    msg.className = 'form-msg bad'; msg.textContent = '文件不是合法 JSON: ' + e.message;
+    return;
+  }
+  msg.className = 'form-msg'; msg.textContent = '导入中…';
+  try {
+    const r = await fetch('/api/backup/import', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data }),
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '导入失败'; return; }
+    msg.className = 'form-msg ok';
+    msg.textContent = `${d.message}：流水线 +${d.pipelines.added} 改 ${d.pipelines.updated} 跳 ${d.pipelines.skipped}` +
+      `；命令 +${d.commands.added} 改 ${d.commands.updated}` +
+      (d.configApplied ? '；配置已套用（端口等监听设置重启后生效）' : '') +
+      (d.servers.added || d.servers.failed ? `；服务器 +${d.servers.added} 失败 ${d.servers.failed}` : '');
+    await loadPipes();
+  } catch (e) {
+    msg.className = 'form-msg bad'; msg.textContent = e.message;
+  }
+});
+
+// ---------------- 告警中心 ----------------
+// 两类「盯事的」来源：独立告警规则 + 流水线失败告警开关；事件同源聚合，点开详情即确认。
+const RULE_COND_TEXT = {
+  any: '执行完成即正常',
+  exit0: 'exit 0 即正常',
+  contains: '输出包含即正常',
+  equals: '输出等于即正常',
+};
+const fmtTime = (iso) => (iso || '').replace('T', ' ').slice(5, 19);
+
+async function refreshAlertBadge() {
+  try {
+    const d = await (await fetch('/api/alerts/unacked-count')).json();
+    const b = $('nav-alert-badge');
+    if (!b) return;
+    b.textContent = d.count > 99 ? '99+' : String(d.count);
+    b.style.display = d.count > 0 ? '' : 'none';
+  } catch (_) { /* 轮询失败忽略 */ }
+}
+
+async function renderAlertCenter() {
+  refreshAlertBadge();
+  let rules = [];
+  let events = [];
+  let pipes = [];
+  try {
+    [rules, events, pipes] = await Promise.all([
+      fetch('/api/alerts/rules').then((r) => r.json()).then((d) => d.rules || []),
+      fetch('/api/alerts/events').then((r) => r.json()).then((d) => d.events || []),
+      fetch('/api/pipelines').then((r) => r.json()).then((d) => d.pipelines || []),
+    ]);
+  } catch (e) {
+    $('alert-rules').innerHTML = `<div class="empty">加载失败: ${e.message}</div>`;
+    return;
+  }
+
+  // ---- 规则区 ----
+  const rbox = $('alert-rules');
+  rbox.innerHTML = '';
+  if (!rules.length) {
+    rbox.innerHTML = '<div class="empty" style="padding:18px 0">还没有规则——点右上「＋ 新建告警规则」，或去「数据库状态监测」页一键配置巡检</div>';
+  }
+  rules.forEach((r) => {
+    const row = document.createElement('div');
+    row.className = 'al-rule';
+    const name = document.createElement('span');
+    name.className = 'name'; name.textContent = r.name;
+    if (r.enabled === false) {
+      const off = document.createElement('span');
+      off.className = 'mini-tag'; off.textContent = '已停用';
+      name.append(' ', off);
+    }
+    const cmd = document.createElement('span');
+    cmd.className = 'al-cmd'; cmd.textContent = r.command; cmd.title = r.command;
+    const sub = document.createElement('span');
+    sub.className = 'al-sub';
+    sub.textContent = `@${targetShort(r.target)} · ${RULE_COND_TEXT[(r.condition || {}).type] || ''}${(r.condition || {}).value ? `「${r.condition.value}」` : ''} · 每 ${r.intervalMin} 分钟 · 上次 ${r.lastRunAt ? fmtTime(r.lastRunAt) : '未检查'}`;
+    const btnToggle = document.createElement('button');
+    btnToggle.className = 'mini';
+    btnToggle.textContent = r.enabled === false ? '▶ 启用' : '⏸ 停用';
+    btnToggle.addEventListener('click', async () => {
+      await fetch('/api/alerts/rules/' + encodeURIComponent(r.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, r, { enabled: r.enabled === false })),
+      });
+      renderAlertCenter();
+    });
+    const btnEdit = document.createElement('button');
+    btnEdit.className = 'mini'; btnEdit.textContent = '编辑';
+    btnEdit.addEventListener('click', () => openAlertRuleModal(r));
+    const btnDel = document.createElement('button');
+    btnDel.className = 'mini danger'; btnDel.textContent = '删除';
+    btnDel.addEventListener('click', async () => {
+      if (!confirm(`确定删除告警规则「${r.name}」吗？（不影响已产生的事件）`)) return;
+      await fetch('/api/alerts/rules/' + encodeURIComponent(r.id), { method: 'DELETE' });
+      renderAlertCenter();
+    });
+    row.append(name, cmd, sub, btnToggle, btnEdit, btnDel);
+    rbox.appendChild(row);
+  });
+
+  // ---- 流水线失败告警开关 ----
+  const pbox = $('alert-pipes');
+  pbox.innerHTML = '';
+  if (!pipes.length) pbox.innerHTML = '<div class="al-sub" style="padding:2px 0 8px">还没有流水线</div>';
+  pipes.forEach((p) => {
+    const row = document.createElement('div');
+    row.className = 'al-pipe-row';
+    const name = document.createElement('span');
+    name.style.fontWeight = '600';
+    name.textContent = `🧵 ${p.name}${p.schedule ? `（⏰ ${p.schedule}）` : ''}`;
+    const sub = document.createElement('span');
+    sub.className = 'al-sub';
+    sub.textContent = '运行失败时在告警中心产生事件';
+    const btn = document.createElement('button');
+    btn.className = 'mini' + (p.alertOnFail ? '' : ' danger');
+    btn.textContent = p.alertOnFail ? '⚡ 已开启' : '⚡ 已关闭';
+    btn.addEventListener('click', async () => {
+      const r = await fetch('/api/pipelines/' + encodeURIComponent(p.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(Object.assign({}, p, { alertOnFail: !p.alertOnFail })),
+      });
+      if (r.ok) { await loadPipes(); renderAlertCenter(); }
+    });
+    const spacer = document.createElement('span');
+    spacer.style.flex = '1';
+    row.append(name, sub, spacer, btn);
+    pbox.appendChild(row);
+  });
+
+  // ---- 事件区 ----
+  const ebox = $('alert-events');
+  ebox.innerHTML = '';
+  if (events.length) {
+    const tools = document.createElement('div');
+    tools.className = 'form-actions';
+    tools.style.margin = '0 0 8px';
+    const spacer = document.createElement('span');
+    spacer.style.flex = '1';
+    const btnClear = document.createElement('button');
+    btnClear.type = 'button'; btnClear.className = 'mini danger'; btnClear.textContent = '🗑 清空全部事件';
+    btnClear.addEventListener('click', async () => {
+      if (!confirm('确定清空全部告警事件吗？')) return;
+      await fetch('/api/alerts/events', { method: 'DELETE' });
+      renderAlertCenter();
+    });
+    tools.append(spacer, btnClear);
+    ebox.appendChild(tools);
+  }
+  if (!events.length) {
+    ebox.innerHTML += '<div class="empty" style="padding:18px 0">没有告警事件——一切平静 🌿</div>';
+  }
+  events.forEach((ev) => {
+    const row = document.createElement('div');
+    row.className = 'al-ev ' + (ev.status === 'open' ? 'open' : 'acked');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    const title = document.createElement('span');
+    title.className = 'title'; title.textContent = ev.title;
+    const src = document.createElement('span');
+    src.className = 'mini-tag';
+    src.textContent = ev.source === 'pipeline' ? '⚡ 流水线' : '📡 规则';
+    const cnt = document.createElement('span');
+    cnt.className = 'al-count'; cnt.textContent = '×' + ev.count;
+    cnt.title = '聚合计数：该来源持续异常的次数';
+    const sub = document.createElement('span');
+    sub.className = 'al-sub';
+    sub.textContent = `${ev.status === 'open' ? '未确认' : '已确认'} · 最近 ${fmtTime(ev.lastAt)}` +
+      (ev.recoveredAt ? ` · 已恢复于 ${fmtTime(ev.recoveredAt)}` : '');
+    row.append(dot, src, title, cnt, sub);
+    row.title = '点开详情并确认';
+    row.addEventListener('click', () => openAlertEventDetail(ev));
+    ebox.appendChild(row);
+  });
+}
+
+// ---------------- 定时任务（聚合视图）----------------
+// 列出所有配了定时的项：流水线（cron）+ 告警规则（检查频率）。纯视图，复用现有体系。
+async function renderSchedulesPage() {
+  const box = $('schedule-list');
+  box.innerHTML = '<div class="empty">加载中…</div>';
+  let pipes = [];
+  let rules = [];
+  try {
+    [pipes, rules] = await Promise.all([
+      fetch('/api/pipelines').then((r) => r.json()).then((d) => d.pipelines || []),
+      fetch('/api/alerts/rules').then((r) => r.json()).then((d) => d.rules || []),
+    ]);
+  } catch (e) {
+    box.innerHTML = '<div class="empty">加载失败: ' + e.message + '</div>';
+    return;
+  }
+
+  const items = [];
+  const cronPipes = pipes.filter((p) => p.schedule);
+  await Promise.all(cronPipes.map(async (p) => {
+    let next = null;
+    try {
+      const r = await fetch('/api/cron/preview?expr=' + encodeURIComponent(p.schedule) + '&count=1');
+      const d = await r.json();
+      if (r.ok && d.next && d.next.length) next = new Date(d.next[0]).getTime();
+    } catch (_) {}
+    const covered = new Set();
+    if (p.scope === 'unified') targetServers(p.target).forEach((s) => covered.add(s.name));
+    else (p.stages || []).forEach((st) => targetServers(st.target).forEach((s) => covered.add(s.name)));
+    items.push({
+      kind: 'pipeline',
+      name: p.name,
+      cron: p.schedule,
+      next,
+      enabled: true,
+      onEdit: () => openPipeEditor(p),
+      sub: `${(p.stages || []).reduce((a, st) => a + ((st.steps || []).length), 0)} 个步骤 · 覆盖 ${covered.size} 台机器`,
+      obj: p,
+    });
+  }));
+  rules.forEach((r) => {
+    const enabled = r.enabled !== false;
+    const last = r.lastRunAt ? new Date(r.lastRunAt).getTime() : 0;
+    const next = enabled && last ? last + (r.intervalMin || 5) * 60000 : null;
+    items.push({
+      kind: 'rule',
+      name: r.name,
+      cron: `每 ${r.intervalMin} 分钟`,
+      next,
+      enabled,
+      onEdit: () => { location.hash = '#/alerts'; openAlertRuleModal(r); },
+      sub: `巡检 @${targetShort(r.target)}${enabled ? '' : ' · 已停用'}`,
+      obj: r,
+    });
+  });
+
+  if (!items.length) {
+    box.innerHTML = '<div class="empty">还没有配置任何定时项<br><span style="font-size:12px">流水线编辑器里填 cron，或在「告警中心」新建规则（规则自带检查频率）</span></div>';
+    return;
+  }
+  items.sort((a, b) => {
+    if (a.next == null && b.next == null) return 0;
+    if (a.next == null) return 1;
+    if (b.next == null) return -1;
+    return a.next - b.next;
+  });
+  box.innerHTML = '';
+  items.forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'al-rule';
+    const src = document.createElement('span');
+    src.className = 'mini-tag';
+    src.textContent = it.kind === 'pipeline' ? '🧵 流水线' : '📡 告警规则';
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.textContent = it.name;
+    if (!it.enabled) {
+      const off = document.createElement('span');
+      off.className = 'mini-tag'; off.textContent = '已停用';
+      name.append(' ', off);
+    }
+    const cron = document.createElement('span');
+    cron.className = 'al-cmd';
+    cron.textContent = it.cron;
+    cron.title = it.kind === 'pipeline' ? 'cron：分 时 日 月 周' : '检查频率';
+    const next = document.createElement('span');
+    next.className = 'al-sub';
+    next.textContent = it.next == null
+      ? '下次：—' + (it.enabled ? '' : '（停用中）')
+      : `下次：${fmtTime(new Date(it.next).toISOString())}`;
+    const sub = document.createElement('span');
+    sub.className = 'al-sub';
+    sub.textContent = it.sub;
+    const btn = document.createElement('button');
+    btn.className = 'mini'; btn.textContent = '编辑';
+    btn.addEventListener('click', () => it.onEdit());
+    row.append(src, name, cron, next, sub, btn);
+    box.appendChild(row);
+  });
+}
+
+// ---- 规则编辑弹窗（新建/编辑；数据库监测页的入口也预填到这里） ----
+let arEditingId = null;
+let arTarget = { groups: [], tags: [], serverIds: [] };
+function openAlertRuleModal(rule, prefill) {
+  prefill = prefill || {};
+  rule = rule || {};
+  arEditingId = rule.id || null;
+  $('ar-title').textContent = rule.id ? '✏️ 编辑告警规则' : '➕ 新建告警规则';
+  $('ar-name').value = rule.name || prefill.name || '';
+  const t = rule.target || {};
+  arTarget = {
+    groups: [...(t.groups || [])],
+    tags: [...(t.tags || [])],
+    serverIds: [...(t.serverIds || [])],
+    excludeIds: [...(t.excludeIds || [])],
+  };
+  const tbox = $('ar-target');
+  tbox.innerHTML = '';
+  tbox.appendChild(buildTargetBox(arTarget, $('ar-name'), renderAlertCenter));
+  $('ar-command').value = rule.command || prefill.command || '';
+  $('ar-cond-sel').value = (rule.condition && rule.condition.type) || prefill.condType || 'exit0';
+  $('ar-cond-val').value = (rule.condition && rule.condition.value) || prefill.condValue || '';
+  syncArCond();
+  $('ar-interval').value = rule.intervalMin || 5;
+  $('ar-silence').value = rule.silenceMin != null ? rule.silenceMin : 30;
+  $('ar-enabled').checked = rule.enabled !== false;
+  const msg = $('ar-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('ar-modal-mask').classList.add('open');
+}
+function syncArCond() {
+  const need = ['contains', 'equals'].includes($('ar-cond-sel').value);
+  $('ar-cond-val').disabled = !need;
+  $('ar-cond-val').placeholder = need ? '判断内容（不含即告警）' : '（该条件无需内容）';
+}
+$('ar-cond-sel').addEventListener('change', syncArCond);
+$('ar-cancel').addEventListener('click', () => $('ar-modal-mask').classList.remove('open'));
+$('ar-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('ar-modal-mask')) $('ar-modal-mask').classList.remove('open');
+});
+$('btn-new-rule').addEventListener('click', () => openAlertRuleModal(null));
+$('ar-save').addEventListener('click', async () => {
+  const msg = $('ar-msg');
+  const body = {
+    name: $('ar-name').value,
+    target: arTarget,
+    command: $('ar-command').value,
+    condition: { type: $('ar-cond-sel').value, value: $('ar-cond-val').value },
+    intervalMin: $('ar-interval').value,
+    silenceMin: $('ar-silence').value,
+    enabled: $('ar-enabled').checked,
+  };
+  msg.className = 'form-msg'; msg.textContent = '保存中…';
+  try {
+    const r = await fetch(arEditingId ? '/api/alerts/rules/' + encodeURIComponent(arEditingId) : '/api/alerts/rules', {
+      method: arEditingId ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const d = await r.json();
+    if (!r.ok) { msg.className = 'form-msg bad'; msg.textContent = d.error || '保存失败'; return; }
+    $('ar-modal-mask').classList.remove('open');
+    renderAlertCenter();
+  } catch (e) {
+    msg.className = 'form-msg bad'; msg.textContent = e.message;
+  }
+});
+
+// ---- 事件详情（点开即确认） ----
+let aeCurrent = null;
+async function openAlertEventDetail(ev) {
+  aeCurrent = ev;
+  $('ae-title').textContent = (ev.status === 'open' ? '🚨 ' : '🚨（已确认）') + ev.title;
+  $('ae-meta').textContent =
+    `来源：${ev.source === 'pipeline' ? '⚡ 流水线' : '📡 告警规则'}\n` +
+    `状态：${ev.status === 'open' ? '未确认' : '已确认' + (ev.ackedAt ? `（${fmtTime(ev.ackedAt)}）` : '')}${ev.recoveredAt ? ` · 异常已自行恢复（${fmtTime(ev.recoveredAt)}）` : ''}\n` +
+    `首次：${fmtTime(ev.firstAt)} · 最近：${fmtTime(ev.lastAt)} · 聚合计数 ×${ev.count}` +
+    (ev.meta && ev.meta.runId ? `\n关联运行：${ev.meta.runId}` : '');
+  $('ae-detail').textContent = ev.detail || '（无详情）';
+  const msg = $('ae-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('ae-modal-mask').classList.add('open');
+  if (ev.status === 'open') {
+    // 点开详情即确认（已读与确认合并为一层）
+    try {
+      await fetch('/api/alerts/events/' + encodeURIComponent(ev.id) + '/ack', { method: 'POST' });
+      ev.status = 'acked';
+      ev.ackedAt = new Date().toISOString();
+      renderAlertCenter();
+    } catch (_) {}
+  }
+}
+$('ae-close').addEventListener('click', () => $('ae-modal-mask').classList.remove('open'));
+$('ae-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('ae-modal-mask')) $('ae-modal-mask').classList.remove('open');
+});
+$('ae-del').addEventListener('click', async () => {
+  if (!aeCurrent) return;
+  if (!confirm('确定删除这条告警事件吗？')) return;
+  await fetch('/api/alerts/events/' + encodeURIComponent(aeCurrent.id), { method: 'DELETE' });
+  $('ae-modal-mask').classList.remove('open');
+  renderAlertCenter();
+});
+
+// ---------------- 初始化 ----------------
+buildSidebar();
+navigate();
+loadServers();
+loadPipes();
+refreshAlertBadge();
+setInterval(refreshAlertBadge, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,588 @@
+
+<!-- 隐藏的代理按钮：仪表盘「更多」菜单项通过 click() 触发原处理器 -->
+<div style="display:none" id="dash-more-buttons">
+  <button id="btn-export"></button><button id="btn-import"></button>
+  <button id="btn-compare"></button><button id="btn-backup"></button>
+</div>
+
+<!-- 服务器管理弹窗（左：服务器列表；右：新增/编辑表单） -->
+<div id="modal-mask" class="mask">
+  <div class="modal" id="srv-modal">
+    <div class="modal-cols">
+      <div class="mc-left">
+        <div class="modal-head">
+          <h2><span data-ic="server" class="ic-holder"></span>服务器管理</h2>
+          <button id="modal-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+        </div>
+        <div class="mgr-toolbar">
+          <button type="button" class="btn primary sm" id="btn-new-server">
+            <span class="ic-wrap ic-s" data-ic="plus"></span>新增服务器
+          </button>
+          <div class="dash-search mgr-search">
+            <span class="ic-wrap ic-s" data-ic="search"></span>
+            <input type="search" id="mgr-search" placeholder="搜索名称 / 地址 / 分组 / 标签…" autocomplete="off" spellcheck="false" aria-label="搜索服务器列表">
+          </div>
+          <button type="button" class="btn ghost sm" id="btn-mgr-filter"><span class="ic-wrap ic-s" data-ic="filter"></span>筛选<span class="cnt mgr-cnt" id="mgr-filter-cnt" style="display:none"></span></button>
+        </div>
+        <div id="mgr-filter-active" class="chips-row" style="min-height:0;margin:4px 0 10px"></div>
+        <div id="srv-rows"></div>
+      </div>
+      <div class="mc-right" id="form-pane" style="display:none">
+        <h3 class="form-title" id="form-title" style="border:none;padding-top:0;margin-top:0"><span id="form-title-text">添加服务器</span>
+          <span class="seg" id="mode-toggle">
+            <button type="button" class="on" id="mode-single">单个</button>
+            <button type="button" id="mode-batch">批量</button>
+          </span>
+        </h3>
+        <form id="srv-form">
+          <div class="form-grid">
+            <label>名称（可选）
+              <input type="text" id="f-name" placeholder="如：生产-web1">
+            </label>
+            <label>分组（可选，输入联想）
+              <input type="text" id="f-group" placeholder="如：生产环境" list="group-list">
+              <datalist id="group-list"></datalist>
+            </label>
+            <label>主机地址 *
+              <input type="text" id="f-host" placeholder="IP 或域名" required>
+            </label>
+            <label>SSH 端口
+              <input type="number" id="f-port" value="22" min="1" max="65535">
+            </label>
+            <label>用户名 *
+              <input type="text" id="f-username" value="root" required>
+            </label>
+            <label>标签
+              <div class="tag-box" id="tag-box">
+                <input type="text" id="f-tags-input" placeholder="输入联想已有标签，回车添加" autocomplete="off">
+              </div>
+            </label>
+            <label class="wide">认证方式
+              <select id="f-auth" class="select">
+                <option value="password">用户名 + 密码</option>
+                <option value="key">SSH 私钥文件</option>
+              </select>
+            </label>
+            <label class="wide" id="row-password">密码 *
+              <input type="password" id="f-password" placeholder="AES 加密保存；编辑时留空 = 沿用原密码" autocomplete="new-password">
+            </label>
+            <label class="wide" id="row-key" style="display:none">私钥路径（本机路径，支持 ~）
+              <input type="text" id="f-key" placeholder="~/.ssh/id_ed25519" value="~/.ssh/id_ed25519">
+            </label>
+            <label class="wide">备注（可选，显示在卡片上）
+              <input type="text" id="f-note" placeholder="如：Redis 主库，登录先看 /var/log/redis">
+            </label>
+            <div class="wide">
+              <div style="font-size:12px;color:var(--text-2);margin-bottom:5px">本机常用命令（可选，区别于全局常用命令；支持 {{date}}、{{date-1}} 占位符）</div>
+              <div id="f-commands"></div>
+              <button type="button" class="btn sm" id="f-cmd-add"><span class="ic-wrap ic-s" data-ic="plus"></span>添加命令</button>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="btn-submit">添加</button>
+            <button type="button" class="btn" id="btn-cancel-edit" style="display:none">收起表单</button>
+            <span class="form-msg" id="form-msg"></span>
+          </div>
+        </form>
+        <div id="batch-panel" style="display:none">
+          <div class="form-grid">
+            <label>用户名 *
+              <input type="text" id="b-username" value="root">
+            </label>
+            <label>SSH 端口
+              <input type="number" id="b-port" value="22" min="1" max="65535">
+            </label>
+            <label class="wide">认证方式（全部机器共用）
+              <select id="b-auth" class="select">
+                <option value="password">用户名 + 密码</option>
+                <option value="key">SSH 私钥文件</option>
+              </select>
+            </label>
+            <label class="wide" id="b-row-password">密码（全部机器共用）*
+              <input type="password" id="b-password" placeholder="共用密码，AES 加密保存" autocomplete="new-password">
+            </label>
+            <label class="wide" id="b-row-key" style="display:none">私钥路径（全部机器共用，支持 ~）
+              <input type="text" id="b-key" value="~/.ssh/id_ed25519">
+            </label>
+            <label>分组（共用，可选）
+              <input type="text" id="b-group" placeholder="如：生产环境" list="group-list">
+            </label>
+            <label>标签（共用，逗号分隔）
+              <input type="text" id="b-tags" placeholder="如：web, 数据库">
+            </label>
+          </div>
+          <div class="batch-tools">
+            <span>机器列表（填一行后可复制多行，名称/IP 尾号数字自动 +1）</span>
+            <span style="flex:1"></span>
+            <button type="button" class="btn sm" id="b-add-row"><span class="ic-wrap ic-s" data-ic="plus"></span>加一行</button>
+            <input type="number" id="b-count" value="3" min="1" max="50" title="复制份数">
+            <button type="button" class="btn sm" id="b-copy"><span class="ic-wrap ic-s" data-ic="copy"></span>复制末行</button>
+          </div>
+          <div class="batch-rows" id="batch-rows"></div>
+          <div class="form-actions">
+            <button type="button" class="btn primary" id="b-submit">全部添加</button>
+            <span class="form-msg" id="b-msg"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 常用命令弹窗 -->
+<div class="mask" id="cmd-modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h2><span data-ic="terminal" class="ic-holder"></span>常用命令</h2>
+      <button id="cmd-modal-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="cmd-hint">单击复制 · 双击编辑 · 支持 {{date}}、{{date-1}}（T-1 天）、{{datetime}}、{{time}} 占位符，使用时自动替换</div>
+    <div id="cmd-list"></div>
+    <form id="cmd-form">
+      <div class="form-actions" style="margin-top:10px">
+        <input type="text" id="c-cmd" class="input mono" placeholder="命令，如 df -h" required style="flex:1">
+        <button type="submit" class="btn primary" id="c-submit">添加</button>
+        <button type="button" class="btn danger" id="c-delete" style="display:none"><span class="ic-wrap ic-s" data-ic="trash"></span>删除</button>
+        <button type="button" class="btn" id="c-cancel-edit" style="display:none">取消编辑</button>
+      </div>
+      <span class="form-msg" id="c-msg"></span>
+    </form>
+  </div>
+</div>
+
+<!-- 导入配置弹窗 -->
+<div class="mask" id="import-modal-mask">
+  <div class="modal">
+    <div class="modal-head">
+      <h2><span data-ic="download" class="ic-holder"></span>导入配置</h2>
+      <button id="import-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="import-hint">
+      选择由「导出服务器信息」生成的 Excel 文件（.xlsx）。<br>
+      · 密码列：导出文件里是 <b>******</b> 星号占位——需要带密码导入时，把星号改成真实密码即可；留星号或空白表示不填密码（此时需填私钥路径）<br>
+      · 与现有服务器 <b>主机+端口+用户名</b> 完全相同的行仍会导入，名称自动加「重复」前缀
+    </div>
+    <input type="file" id="import-file" accept=".xlsx,.xls" style="margin-bottom:10px">
+    <div class="form-actions"><span class="form-msg" id="import-msg"></span></div>
+  </div>
+</div>
+
+<!-- About 弹窗 -->
+<div class="mask" id="about-modal-mask">
+  <div class="modal" style="max-width:680px">
+    <div class="modal-head">
+      <h2><span data-ic="info" class="ic-holder"></span>KoalaServer</h2>
+      <button id="about-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="about-body">
+      <h4>这是什么</h4>
+      本地运行的 SSH 服务器运维控制台。浏览器 → Node.js(Express) → SSH(ssh2) 连接你的服务器，
+      在网页上对每台机器执行任意命令并实时查看流式输出。服务器端无需安装任何组件。
+      <h4>数据存放</h4>
+      所有需要保存的数据都在本机 <b>./data/</b> 目录，与代码分离——升级时只替换代码，data/ 原样保留（文件在使用对应功能后才生成）：
+      <ul>
+        <li><b>config.json</b> —— 全局设置（监听地址/端口、超时等；未改过设置时不存在）</li>
+        <li><b>servers.json</b> —— 服务器列表（AES-256-GCM 加密，含密码/密钥路径与本机常用命令）</li>
+        <li><b>quick-commands.json</b> —— 全局常用命令</li>
+        <li><b>command-history.json</b> —— 每台机器最近 5 条命令历史</li>
+        <li><b>pipelines.json</b> —— 流水线（模块 / 步骤 / 目标 / 定时等）</li>
+        <li><b>run-history.json</b> —— 流水线运行历史（保留最近 200 次）</li>
+        <li><b>alerts.json</b> —— 巡检规则 + 告警事件</li>
+        <li><b>ops-log.json</b> —— 操作记录（保留最近 500 条）</li>
+      </ul>
+      <h4>快捷键</h4>
+      <ul>
+        <li><span class="kbd">Ctrl K</span> —— 命令面板：搜索服务器、流水线、页面与常用操作（macOS 为 ⌘K）</li>
+        <li><span class="kbd">↑</span> <span class="kbd">↓</span> —— 服务器控制台中切换最近 5 条命令</li>
+      </ul>
+      <h4>安全提醒</h4>
+      仪表盘默认仅监听 127.0.0.1，不要裸暴露公网；命令框为任意命令执行，注意使用范围。
+      <h4>修改记录</h4>
+      <div class="cl-date">2026-12-07</div>
+      <ul>
+        <li>「服务器管理」新增筛选（分组 / 标签弹层 + 搜索）；新增按钮改小；展开新增/编辑表单时弹窗整体加宽，左侧列表不再被挤窄</li>
+        <li>巡检规则支持手动「运行」立即检查（未设定时也能触发）；规则弹窗去掉「启用」勾选（启停在列表行切换）</li>
+        <li>流水线列表注释去掉「x 模块 · x 步骤 · 覆盖 x 台」统计；「运行时输入」参数支持备注并在运行弹窗展示；参数输入框占满整行、与「记住本次填写」拉开间距</li>
+        <li>运行历史失败/中止条目直接标注失败步骤（机器 · 模块 · 步骤名）；集中展示里无尾换行输出与「✓ 步骤成功」不再粘连</li>
+        <li>远程目录浏览器支持「新建文件」：输入文件名选用路径，保存时经 SFTP 新建</li>
+        <li>点左上角应用名回到服务器页；快捷键提示改为 Ctrl K（Windows 为主）；流水线 / 告警中心 / 其他工具标题下备注行去掉；「数据存放」清单补全</li>
+      </ul>
+      <div class="cl-date">2026-12-06</div>
+      <ul>
+        <li>服务器页改为固定尺寸卡片网格，点击卡片在右侧抽屉打开终端；去掉列表状态列与按需连接提示行（测试连接保留在「管理服务器」）</li>
+        <li>每台服务器可配置备注与本机常用命令（区别于全局），支持 {{date}} / {{date-1}} 等日期占位符，点击即替换填充</li>
+        <li>流水线编辑器拆为「基本设置 / 模块」两页；基本设置新增<b>预设参数</b>（日期格式 / 固定文本，命令中 {{参数名}} 引用）与<b>结果高亮</b>（关键词 / 正则）</li>
+        <li>运行结果改为按模块分框展示；新增「集中展示」合并多机输出并高亮命中、统计出现次数；成功 / 失败文字着色；每个模块输出后自动补换行；历史详情同步按模块分组</li>
+        <li>流水线行的「上次执行」徽标在运行结束后自动刷新；运行历史时间改为本地时区显示（修复与实际执行时间对不上的问题）</li>
+        <li>告警规则由「每 N 分钟轮询」改为 cron 定时触发（如每天 23:00）；旧规则自动等价迁移；界面隐藏版本徽标与侧栏脚注</li>
+        <li>移除「脚本目录」配置与行内终端的脚本命令补全（简化服务器表单）</li>
+      </ul>
+      <div class="cl-date">2026-12-05</div>
+      <ul>
+        <li>界面全面重构：Linear 式应用骨架（侧栏 + 页头 + 标签页）、服务器列表高密度表格 + 行内展开终端、统一设计系统（按钮 / 输入 / 徽章 / 弹窗 / 抽屉 / 菜单 / 空态）</li>
+        <li>新增功能：命令面板（⌘K 全局搜索与快捷操作）、深色 / 浅色双主题切换、设计系统画廊（#/design）；其余能力（批量添加、分组 / 标签筛选、星标、告警中心、运行历史、备份、多机文件对比、Excel 导入导出）为既有功能换装，见 12-04 条目</li>
+        <li>细节打磨：品牌标识换为考拉图标、服务器星标改为黄色实心、远程文件编辑提示语精简、侧栏搜索框精简为图标 + ⌘K</li>
+      </ul>
+      <div class="cl-date">2026-12-04</div>
+      <ul>
+        <li>多机文件对比（配置漂移检测）：多数派内容为基准，漂移机器对基准展示行级 diff</li>
+        <li>输出 ANSI 颜色渲染：控制台、流水线运行、历史详情三处均支持</li>
+        <li>删除 5 个待实现占位页：场景统一用「流水线 + 定时 + 告警规则」实现</li>
+        <li>新增「定时任务」聚合页；运行历史保留 200 次；告警中心（站内事件、聚合计数、自动恢复、红点确认）；服务器星标；变量模板；定时流水线；预设记住上次填写；远程目录浏览；步骤级超时与重试；一键备份；DASH_TOKEN 访问令牌</li>
+      </ul>
+      <div class="cl-date">2026-12-03</div>
+      <ul>
+        <li>初版：多服务器 SSH 仪表盘、通用命令框、流式输出、AES 加密存储服务器凭据</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- 远程文件编辑弹窗 -->
+<div class="mask" id="file-modal-mask">
+  <div class="modal" style="max-width:880px">
+    <div class="modal-head">
+      <h2><span data-ic="file-text" class="ic-holder"></span><span id="file-title">编辑服务器文件</span></h2>
+      <button id="file-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="file-path-row">
+      <input type="text" id="file-path" class="input mono" placeholder="文件绝对路径，如 /root/scripts/hello.sh" spellcheck="false" autocomplete="off">
+      <button type="button" class="btn icon" id="file-browse" data-tip="浏览远程目录"><span class="ic-wrap" data-ic="folder"></span></button>
+      <button type="button" class="btn primary" id="file-load">读取</button>
+    </div>
+    <textarea id="file-content" class="textarea" spellcheck="false" wrap="off" placeholder="1、读取文件/编辑保存；2、文件不存在时将新建"></textarea>
+    <div class="file-hint">按 UTF-8 读取与覆盖保存；非 UTF-8 文件（如部分 GBK 配置）会显示乱码，保存后原编码内容无法还原。</div>
+    <div class="form-actions">
+      <button type="button" class="btn primary" id="file-save"><span class="ic-wrap" data-ic="save"></span>保存（覆盖写入）</button>
+      <span class="form-msg" id="file-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 目标机器选择（子弹窗，层级高于宿主弹窗） -->
+<div class="mask" id="tp-modal-mask" style="z-index:var(--z-submodal)">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-head">
+      <h2><span data-ic="server" class="ic-holder"></span><span id="tp-title">选择目标机器</span></h2>
+      <button id="tp-cancel" class="btn ghost icon sm" data-tip="取消"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="tp-sec">
+      <div class="tp-label">按分组（可多选，选中分组下的全部机器）</div>
+      <div class="pipe-servers" id="tp-groups"></div>
+    </div>
+    <div class="tp-sec">
+      <div class="tp-label">按标签（可多选，与分组取并集）</div>
+      <div class="pipe-servers" id="tp-tags"></div>
+    </div>
+    <div class="tp-sec">
+      <div class="tp-label">指定机器（在分组基础上补选；带入的机器取消勾选即排除）</div>
+      <div id="tp-servers"></div>
+    </div>
+    <div class="tp-summary" id="tp-summary"></div>
+    <div class="form-actions">
+      <button type="button" class="btn sm" id="tp-clear">清空选择</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn primary" id="tp-ok">确定</button>
+    </div>
+  </div>
+</div>
+
+<!-- 流水线运行弹窗 -->
+<div class="mask" id="pipe-run-modal-mask">
+  <div class="modal" style="max-width:960px">
+    <div class="modal-head">
+      <h2><span data-ic="play" class="ic-holder"></span><span id="pr-title">运行流水线</span></h2>
+      <button id="pr-stop" class="btn sm danger" style="display:none"><span class="ic-wrap ic-s" data-ic="stop"></span>停止</button>
+      <button id="pr-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div id="pr-body"></div>
+  </div>
+</div>
+
+<!-- 执行前预设收集弹窗 -->
+<div class="mask" id="ps-modal-mask">
+  <div class="modal" style="max-width:720px">
+    <div class="modal-head">
+      <h2><span data-ic="pencil" class="ic-holder"></span><span id="ps-title">执行前可修改预设</span></h2>
+      <button id="ps-cancel" class="btn ghost icon sm" data-tip="取消"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="cmd-hint" style="margin-bottom:12px">以下步骤勾选了「执行前可修改预设」。确认或填写后点「按此版本运行」，
+      运行过程中不会再暂停询问。</div>
+    <div id="ps-items"></div>
+    <div class="form-actions">
+      <button type="button" class="btn primary" id="ps-run"><span class="ic-wrap" data-ic="play"></span>按此版本运行</button>
+    </div>
+  </div>
+</div>
+
+<!-- 运行历史弹窗 -->
+<div class="mask" id="rh-modal-mask">
+  <div class="modal" style="max-width:880px">
+    <div class="modal-head">
+      <h2><span data-ic="history" class="ic-holder"></span><span id="rh-title">运行历史</span></h2>
+      <button id="rh-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div id="rh-body"></div>
+  </div>
+</div>
+
+<!-- 远程目录浏览器弹窗 -->
+<div class="mask" id="fb-modal-mask" style="z-index:var(--z-submodal)">
+  <div class="modal" style="max-width:600px">
+    <div class="modal-head">
+      <h2><span data-ic="folder" class="ic-holder"></span><span id="fb-title">选择远程文件</span></h2>
+      <button id="fb-cancel" class="btn ghost icon sm" data-tip="取消"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="fb-path-row">
+      <button type="button" class="btn icon" id="fb-up" data-tip="上一级"><span class="ic-wrap" data-ic="arrow-up"></span></button>
+      <input type="text" id="fb-path" class="input mono" placeholder="/（当前目录，可改写后回车前往）" spellcheck="false" autocomplete="off">
+      <button type="button" class="btn sm" id="fb-new" data-tip="在当前目录输入文件名，选用该路径（保存时新建文件）"><span class="ic-wrap ic-s" data-ic="file-plus"></span>新建文件</button>
+      <button type="button" class="btn primary sm" id="fb-go">前往</button>
+    </div>
+    <div id="fb-list" class="fb-list"></div>
+    <div class="form-msg" id="fb-msg" style="margin-top:8px;font-size:11.5px">点击目录进入，点击文件名选用</div>
+  </div>
+</div>
+
+<!-- 备份 / 恢复弹窗 -->
+<div class="mask" id="bk-modal-mask">
+  <div class="modal" style="max-width:540px">
+    <div class="modal-head">
+      <h2><span data-ic="package" class="ic-holder"></span>备份与恢复</h2>
+      <button id="bk-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="import-hint">
+      导出内容：流水线、常用命令、全局配置（JSON）。<br>
+      · <b>服务器连接信息默认不含</b>；如需迁移可勾选「包含服务器（加密块）」——它只在
+      <b>DASH_ENC_KEY 与导出实例一致</b>时才能还原，否则导入时会跳过这些条目<br>
+      · 导入按 id 合并：同 id 的流水线/常用命令会被<b>覆盖</b>，配置只套用已知键
+    </div>
+    <label class="check" style="margin-bottom:10px">
+      <input type="checkbox" id="bk-include-servers">
+      包含服务器（AES 加密块，密码仍不会以明文出现）
+    </label>
+    <div class="form-actions">
+      <button type="button" class="btn primary" id="bk-export"><span class="ic-wrap" data-ic="upload"></span>导出配置 JSON</button>
+    </div>
+    <h3 class="form-title">恢复</h3>
+    <input type="file" id="bk-file" accept=".json" style="margin:6px 0 10px">
+    <div class="form-actions">
+      <button type="button" class="btn" id="bk-import"><span class="ic-wrap" data-ic="download"></span>导入配置</button>
+      <span class="form-msg" id="bk-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 多机文件对比弹窗 -->
+<div class="mask" id="fc-modal-mask">
+  <div class="modal" style="max-width:960px">
+    <div class="modal-head">
+      <h2><span data-ic="compare" class="ic-holder"></span>多机文件对比</h2>
+      <button id="fc-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="tp-label" style="margin:2px 0 6px">参与对比的机器（内容相同的多数派作为基准，其余视为漂移；至少两台）</div>
+    <button type="button" class="btn" id="fc-pick" style="width:100%;justify-content:flex-start"></button>
+    <div class="fb-path-row" style="margin-top:8px">
+      <input type="text" id="fc-path" class="input mono" placeholder="要对比的文件绝对路径，如 /etc/my.cnf" spellcheck="false" autocomplete="off">
+      <button type="button" class="btn icon" id="fc-browse" data-tip="浏览远程目录（用选中的第一台机器）"><span class="ic-wrap" data-ic="folder"></span></button>
+      <button type="button" class="btn primary" id="fc-run">对比</button>
+    </div>
+    <div id="fc-result" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- 运行前环境选择弹窗（开启了「支持执行前切换机器环境」的流水线） -->
+<div class="mask" id="env-modal-mask">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head">
+      <h2><span data-ic="server" class="ic-holder"></span>选择执行环境</h2>
+      <button id="env-close" class="btn ghost icon sm" data-tip="取消"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="tp-label" id="env-pipe-name" style="margin:2px 0 8px"></div>
+    <div id="env-list" class="fp-groups" style="gap:4px"></div>
+  </div>
+</div>
+
+<!-- SQL 结果对比弹窗 -->
+<div class="mask" id="sql-modal-mask">
+  <div class="modal" style="max-width:1080px">
+    <div class="modal-head">
+      <h2><span data-ic="database" class="ic-holder"></span>SQL 结果对比</h2>
+      <button id="sql-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="sql-sides">
+      <div class="sql-side">
+        <div class="sql-side-head"><span class="badge neutral">A</span><button type="button" class="btn" id="sql-pick-a" style="flex:1;justify-content:flex-start"></button></div>
+        <textarea id="sql-cmd-a" class="textarea mono" rows="4" spellcheck="false" placeholder='查询命令，如：mysql -h127.0.0.1 -uroot -p*** appdb -e "SELECT * FROM users LIMIT 10"'></textarea>
+      </div>
+      <div class="sql-side">
+        <div class="sql-side-head"><span class="badge neutral">B</span><button type="button" class="btn" id="sql-pick-b" style="flex:1;justify-content:flex-start"></button></div>
+        <textarea id="sql-cmd-b" class="textarea mono" rows="4" spellcheck="false" placeholder='查询命令，可与 A 相同（两侧凭据不同时各自填写）'></textarea>
+      </div>
+    </div>
+    <div class="form-actions" style="margin:10px 0">
+      <button type="button" class="btn" id="sql-copy-cmd" data-tip="把 A 侧命令复制到 B 侧"><span class="ic-wrap ic-s" data-ic="copy"></span>命令同步到 B</button>
+      <button type="button" class="btn primary" id="sql-run"><span class="ic-wrap" data-ic="compare"></span>开始对比</button>
+      <span class="form-msg" id="sql-msg"></span>
+    </div>
+    <div id="sql-result"></div>
+  </div>
+</div>
+
+<!-- 操作记录弹窗 -->
+<div class="mask" id="ops-modal-mask">
+  <div class="modal" style="max-width:860px">
+    <div class="modal-head">
+      <h2><span data-ic="history" class="ic-holder"></span>操作记录</h2>
+      <button id="ops-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="toolbar" style="margin-bottom:10px">
+      <span class="seg" id="ops-type-seg">
+        <button type="button" class="on" data-t="">全部</button>
+        <button type="button" data-t="command">命令</button>
+        <button type="button" data-t="pipeline">流水线</button>
+        <button type="button" data-t="file">文件</button>
+        <button type="button" data-t="compare">对比</button>
+        <button type="button" data-t="config">配置</button>
+      </span>
+      <input type="search" id="ops-search" class="input" placeholder="搜索目标 / 摘要…" style="max-width:220px" autocomplete="off">
+      <span style="flex:1"></span>
+      <button type="button" class="btn ghost sm" id="ops-clear"><span class="ic-wrap ic-s" data-ic="trash"></span>清空全部</button>
+    </div>
+    <div id="ops-list" style="max-height:60vh;overflow-y:auto"></div>
+  </div>
+</div>
+
+<!-- 批量执行命令弹窗 -->
+<div class="mask" id="bc-modal-mask">
+  <div class="modal" style="max-width:960px">
+    <div class="modal-head">
+      <h2><span data-ic="terminal" class="ic-holder"></span>批量执行命令</h2>
+      <button id="bc-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="tp-label" id="bc-targets" style="margin:2px 0 8px"></div>
+    <textarea id="bc-cmd" class="textarea mono" rows="9" style="min-height:180px" spellcheck="false" placeholder="要在这批机器上执行的命令（可多行）"></textarea>
+    <div class="form-actions" style="margin:10px 0">
+      <button type="button" class="btn primary" id="bc-run"><span class="ic-wrap" data-ic="play"></span>执行</button>
+      <button type="button" class="btn danger" id="bc-stop" style="display:none"><span class="ic-wrap" data-ic="stop"></span>全部停止</button>
+      <span class="form-msg" id="bc-msg"></span>
+    </div>
+    <div id="bc-result"></div>
+  </div>
+</div>
+
+<!-- 批量编辑文件弹窗 -->
+<div class="mask" id="bf-modal-mask">
+  <div class="modal" style="max-width:960px">
+    <div class="modal-head">
+      <h2><span data-ic="file-text" class="ic-holder"></span>批量编辑文件</h2>
+      <button id="bf-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="tp-label" id="bf-targets" style="margin:2px 0 8px"></div>
+    <input type="text" id="bf-path" class="input mono" placeholder="目标文件绝对路径，如 /etc/my.cnf" spellcheck="false" autocomplete="off">
+    <textarea id="bf-content" class="textarea mono" rows="18" style="min-height:360px;margin-top:8px" spellcheck="false" placeholder="写入这批机器的内容（SFTP 覆盖写入；文件不存在则新建，目录需已存在）"></textarea>
+    <div class="form-actions" style="margin:10px 0">
+      <button type="button" class="btn primary" id="bf-run"><span class="ic-wrap" data-ic="save"></span>逐台写入</button>
+      <span class="form-msg" id="bf-msg"></span>
+    </div>
+    <div id="bf-result"></div>
+  </div>
+</div>
+
+<!-- 告警规则编辑弹窗 -->
+<div class="mask" id="ar-modal-mask">
+  <div class="modal" style="max-width:620px">
+    <div class="modal-head">
+      <h2><span data-ic="zap" class="ic-holder"></span><span id="ar-title">新建告警规则</span></h2>
+      <button id="ar-cancel" class="btn ghost icon sm" data-tip="取消"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr 1fr">
+      <label class="wide">规则名称 *
+        <input type="text" id="ar-name" placeholder="如：数据库可连巡检">
+      </label>
+      <label class="wide">目标机器（在这些机器上检查）
+        <div id="ar-target"></div>
+      </label>
+      <label class="wide">检查命令（SSH 执行，支持 {{server.ip}} / {{date}} 等变量）
+        <textarea id="ar-command" class="textarea mono" style="min-height:64px" spellcheck="false" placeholder="如：mysqladmin --host=127.0.0.1 ping"></textarea>
+      </label>
+      <label class="wide">正常条件（不满足即告警）
+        <span class="step-cond">
+          <select id="ar-cond-sel" class="select">
+            <option value="exit0">命令成功(exit 0)</option>
+            <option value="contains">输出包含</option>
+            <option value="equals">输出等于</option>
+            <option value="any">执行完成即正常</option>
+          </select>
+          <input type="text" id="ar-cond-val" spellcheck="false" placeholder="判断内容">
+        </span>
+      </label>
+      <label class="wide">定时触发（cron，到点才检查；留空 = 仅手动，不再自动轮询）
+        <input type="text" id="ar-schedule" class="input mono" placeholder="0 23 * * *（分 时 日 月 周，如每天 23:00）" spellcheck="false" autocomplete="off">
+      </label>
+      <div class="wide" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:-6px">
+        <span style="font-size:11.5px;color:var(--text-3)">常用：</span>
+        <button type="button" class="btn ghost sm ar-quick" data-cron="0 23 * * *">每天 23:00</button>
+        <button type="button" class="btn ghost sm ar-quick" data-cron="0 8 * * *">每天 08:00</button>
+        <button type="button" class="btn ghost sm ar-quick" data-cron="0 9-18 * * 1-5">工作日 9-18 点</button>
+        <span class="form-msg" id="ar-next" style="margin-left:auto"></span>
+      </div>
+      <label>静默期（分钟，预留通知用）
+        <input type="number" id="ar-silence" min="0" max="1440" value="30" title="站内事件不受静默期限制；此值预留给将来接入外部通知时使用">
+      </label>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn primary" id="ar-save">保存</button>
+      <span class="form-msg" id="ar-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 告警事件详情：右侧 Drawer（点开即确认） -->
+<div class="drawer-mask" id="ae-modal-mask">
+  <div class="drawer">
+    <div class="drawer-head">
+      <h2 id="ae-title" style="display:flex;align-items:center;gap:8px"><span data-ic="alert" class="ic-holder" style="color:var(--danger)"></span><span id="ae-title-text">告警事件</span></h2>
+      <button id="ae-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="drawer-body">
+      <div id="ae-meta" class="ae-meta" style="margin-bottom:12px"></div>
+      <pre id="ae-detail" class="rh-out" style="max-height:44vh"></pre>
+    </div>
+    <div class="drawer-foot">
+      <button type="button" class="btn danger sm" id="ae-del"><span class="ic-wrap ic-s" data-ic="trash"></span>删除这条</button>
+      <span style="flex:1"></span>
+      <span class="form-msg" id="ae-msg"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 服务器终端：右侧 Drawer（点击服务器卡片打开） -->
+<div class="drawer-mask" id="sc-modal-mask">
+  <div class="drawer" style="width:680px;max-width:92vw">
+    <div class="drawer-head">
+      <h2 id="sc-title" style="display:flex;align-items:center;gap:8px"><span data-ic="terminal" class="ic-holder"></span><span id="sc-title-text">服务器终端</span></h2>
+      <button id="sc-close" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="drawer-body" id="sc-body" style="padding:14px 16px"></div>
+  </div>
+</div>
+
+<!-- 命令面板 -->
+<div class="palette-mask" id="palette-mask">
+  <div class="palette" role="dialog" aria-label="命令面板">
+    <div class="palette-input-row">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" class="palette-input" id="palette-input" placeholder="搜索服务器、流水线、操作…" autocomplete="off" spellcheck="false" aria-label="命令面板搜索">
+      <span class="kbd">esc</span>
+    </div>
+    <div class="palette-list" id="palette-list"></div>
+    <div class="palette-foot">
+      <span><span class="kbd">↑↓</span>选择</span>
+      <span><span class="kbd">↵</span>执行</span>
+      <span style="margin-left:auto"><span class="kbd">Ctrl K</span>随时唤起</span>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap" aria-live="polite"></div>

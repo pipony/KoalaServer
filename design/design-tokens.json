@@ -1,0 +1,41 @@
+{
+  "$meta": {
+    "name": "KoalaServer Design Tokens",
+    "version": "0.2.0",
+    "updated": "2026-12-05",
+    "source": "public/index.html :root / [data-theme=light]",
+    "note": "修改前端样式前先读 DESIGN.md；改 token 时同步更新此文件"
+  },
+  "color": {
+    "dark": {
+      "bg-1": "#0e0f13", "bg-2": "#13151a", "bg-3": "#191c23", "bg-4": "#22252e",
+      "border-1": "#24272f", "border-2": "#32363f",
+      "text-1": "#e8eaed", "text-2": "#9aa0ac", "text-3": "#7f8693", "text-4": "#565b66",
+      "accent": "#5e6ad2", "accent-hover": "#6e7ad9", "accent-fg": "#ffffff",
+      "success": "#4cb782", "warning": "#e5a644", "danger": "#e5484d", "info": "#64a3f5",
+      "terminal-bg": "#090a0d", "terminal-fg": "#c9ced6"
+    },
+    "light": {
+      "bg-1": "#f6f7f8", "bg-2": "#ffffff", "bg-3": "#f1f2f4", "bg-4": "#e7e9ec",
+      "border-1": "#e4e6e9", "border-2": "#cfd3d9",
+      "text-1": "#191b1f", "text-2": "#5b616c", "text-3": "#6b7280", "text-4": "#989eab",
+      "accent": "#5457c6", "accent-hover": "#4649b3", "accent-fg": "#ffffff",
+      "success": "#2f9e68", "warning": "#c07c14", "danger": "#d33a3f", "info": "#3a7dd8",
+      "terminal-bg": "#17181c", "terminal-fg": "#c9ced6"
+    }
+  },
+  "typography": {
+    "fontSans": "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif",
+    "fontMono": "'SF Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', 'PingFang SC', monospace",
+    "scale": {
+      "pageTitle": "16px/600", "sectionTitle": "13.5px/600", "body": "13px/400",
+      "secondary": "12px", "caption": "11px", "tableCell": "12.5px"
+    },
+    "rules": ["数字/时间/IP/命令一律 mono + tabular-nums"]
+  },
+  "space": { "base": "4px", "pageWrap": "max-width 1280px, padding 24px", "sidebar": "224px" },
+  "radius": { "s": "4px", "m": "6px", "l": "8px" },
+  "motion": { "duration": "120ms", "easing": "ease", "reducedMotion": "prefers-reduced-motion 全局降级" },
+  "zIndex": { "dropdown": 200, "drawer": 300, "modal": 400, "submodal": 500, "palette": 600, "toast": 700 },
+  "icons": { "library": "Lucide (ISC)", "sizes": { "nav": 16, "inline": 14, "button": 14 }, "strokeWidth": 1.6 }
+}

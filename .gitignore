@@ -14,3 +14,6 @@ offline-bundle/
 # 系统文件
 *.log
 .DS_Store
+
+# 设计评审截图（可由 design/shoot_review.py 重新生成）
+design/screenshots/
