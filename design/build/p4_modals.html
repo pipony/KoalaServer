@@ -23,6 +23,15 @@
             <input type="search" id="mgr-search" placeholder="搜索名称 / 地址 / 分组 / 标签…" autocomplete="off" spellcheck="false" aria-label="搜索服务器列表">
           </div>
           <button type="button" class="btn ghost sm" id="btn-mgr-filter"><span class="ic-wrap ic-s" data-ic="filter"></span>筛选<span class="cnt mgr-cnt" id="mgr-filter-cnt" style="display:none"></span></button>
+          <button type="button" class="btn ghost sm" id="btn-mgr-batch"><span class="ic-wrap ic-s" data-ic="list-checks"></span>批量</button>
+        </div>
+        <div class="batch-bar" id="mgr-batch-bar" style="display:none">
+          <span class="bb-cnt">已选 <b id="mgr-batch-cnt">0</b> 台</span>
+          <span class="bb-acts">
+            <button type="button" class="btn sm" id="btn-mgr-bedit"><span class="ic-wrap ic-s" data-ic="pencil"></span>改分组 / 标签</button>
+            <button type="button" class="btn sm danger" id="btn-mgr-bdel"><span class="ic-wrap ic-s" data-ic="trash"></span>删除</button>
+            <button type="button" class="btn sm ghost" id="btn-mgr-bexit">退出批量</button>
+          </span>
         </div>
         <div id="mgr-filter-active" class="chips-row" style="min-height:0;margin:4px 0 10px"></div>
         <div id="srv-rows"></div>
@@ -160,7 +169,8 @@
     <div class="import-hint">
       选择由「导出服务器信息」生成的 Excel 文件（.xlsx）。<br>
       · 密码列：导出文件里是 <b>******</b> 星号占位——需要带密码导入时，把星号改成真实密码即可；留星号或空白表示不填密码（此时需填私钥路径）<br>
-      · 与现有服务器 <b>主机+端口+用户名</b> 完全相同的行仍会导入，名称自动加「重复」前缀
+      · 与现有服务器 <b>主机+端口+用户名</b> 完全相同的行仍会导入，名称自动加「重复」前缀<br>
+      · <b>备注</b>与<b>本机常用命令</b>两列随导出 / 导入往返（命令每行一条，格式：名称|命令）
     </div>
     <input type="file" id="import-file" accept=".xlsx,.xls" style="margin-bottom:10px">
     <div class="form-actions"><span class="form-msg" id="import-msg"></span></div>
@@ -206,6 +216,14 @@
         <li>运行历史失败/中止条目直接标注失败步骤（机器 · 模块 · 步骤名）；集中展示里无尾换行输出与「✓ 步骤成功」不再粘连</li>
         <li>远程目录浏览器支持「新建文件」：输入文件名选用路径，保存时经 SFTP 新建</li>
         <li>点左上角应用名回到服务器页；快捷键提示改为 Ctrl K（Windows 为主）；流水线 / 告警中心 / 其他工具标题下备注行去掉；「数据存放」清单补全</li>
+        <li>流水线与巡检规则改用<b>登录 shell</b> 执行（自动加载 /etc/profile、~/.bash_profile 等环境，自装命令如 mysql 不再 command not found；命令回显仍为原文）</li>
+        <li>服务器管理新增<b>批量模式</b>：勾选多台后批量修改分组 / 添加 / 移除标签、批量删除</li>
+        <li>Excel 导出 / 导入补「备注」与「本机常用命令」两列（命令每行一条：名称|命令）</li>
+        <li>服务器页组内排序：同用户名的机器放一起，再按 IP 数值正序</li>
+        <li>流水线编辑器模块画布、运行预设弹窗贴满窗口剩余高度；步骤流节点不再显示步骤数；参数类型切换后清掉旧值（不再残留日期格式）</li>
+        <li>流水线输出<b>颜色与高亮共存</b>：集中展示支持 ANSI 颜色，分机展示 / 历史详情在带色输出上叠加结果高亮；历史详情配了高亮规则不再去色</li>
+        <li>集中展示新增<b>复制 / 下载</b>（纯文本 .log，不含颜色码）</li>
+        <li>服务器管理行操作改为定宽图标按钮（含义用悬浮提示），地址超长省略，保证一台一行</li>
       </ul>
       <div class="cl-date">2026-12-06</div>
       <ul>
@@ -581,6 +599,35 @@
       <span><span class="kbd">↑↓</span>选择</span>
       <span><span class="kbd">↵</span>执行</span>
       <span style="margin-left:auto"><span class="kbd">Ctrl K</span>随时唤起</span>
+    </div>
+  </div>
+</div>
+
+<!-- 服务器批量修改弹窗（管理弹窗-批量模式） -->
+<div class="mask" id="bm-modal-mask" style="z-index:var(--z-submodal)">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head">
+      <h2><span data-ic="list-checks" class="ic-holder"></span>批量修改 <span id="bm-cnt" style="color:var(--text-3);font-weight:400"></span></h2>
+      <button id="bm-cancel" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr">
+      <div class="bm-row">
+        <label class="check"><input type="checkbox" id="bm-group-on">修改分组（留空 = 设为未分组）</label>
+        <input type="text" id="bm-group" placeholder="如：生产环境（输入联想已有分组）" list="group-list" autocomplete="off">
+      </div>
+      <div class="bm-row">
+        <label class="check"><input type="checkbox" id="bm-addtags-on">添加标签（追加到每台的已有标签）</label>
+        <input type="text" id="bm-addtags" placeholder="多个用逗号分隔，如：web, 核心" autocomplete="off">
+      </div>
+      <div class="bm-row">
+        <label class="check"><input type="checkbox" id="bm-deltags-on">移除标签（从每台的已有标签中删掉）</label>
+        <input type="text" id="bm-deltags" placeholder="多个用逗号分隔，如：待下线" autocomplete="off">
+      </div>
+    </div>
+    <div class="cmd-hint" style="margin:10px 0 0">勾选要应用的项目（可多选）；认证方式、地址等不在批量修改范围内。</div>
+    <div class="form-actions">
+      <button type="button" class="btn primary" id="bm-apply"><span class="ic-wrap" data-ic="check"></span>应用</button>
+      <span class="form-msg" id="bm-msg"></span>
     </div>
   </div>
 </div>

@@ -6,12 +6,12 @@
 
 ```bash
 npm start          # 启动（默认 127.0.0.1:3000）
-npm test           # 后端测试（45 项，自带模拟 SSH 目标机）
+npm test           # 后端测试（46 项，自带模拟 SSH 目标机）
 
 # UI 开发环境（独立数据目录 + 演示种子 + 回归）
 DASH_DATA_DIR=/tmp/koala-dev-data DASH_PORT=3210 node server.js
 node design/seed.mjs                     # 注入演示数据（端口 3210）
-python3 design/regression.py             # 116 项 UI 功能回归（Playwright）
+python3 design/regression.py             # 122 项 UI 功能回归（Playwright）
 python3 design/shoot_review.py rN        # 截图到 design/screenshots/after/
 ```
 

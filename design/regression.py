@@ -28,7 +28,7 @@ with sync_playwright() as p:
 
     # 2. 编辑服务器
     row = page.locator('.srv-row', has_text='回归-测试机').first
-    row.locator('button:has-text("编辑")').click(); page.wait_for_timeout(300)
+    row.locator('button[aria-label="编辑"]').click(); page.wait_for_timeout(300)
     check('编辑表单预填', page.input_value('#f-host') == '10.9.9.9')
     page.fill('#f-name', '回归-测试机2')
     page.click('#btn-submit'); page.wait_for_timeout(800)
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     # 3. 删除服务器
     page.on('dialog', lambda d: d.accept())
     row = page.locator('.srv-row', has_text='回归-测试机2').first
-    row.locator('button:has-text("删除")').click(); page.wait_for_timeout(800)
+    row.locator('button[aria-label="删除"]').click(); page.wait_for_timeout(800)
     check('删除成功', '回归-测试机2' not in page.locator('#srv-rows').inner_text())
     page.click('#modal-close'); page.wait_for_timeout(300)
 
@@ -191,6 +191,7 @@ with sync_playwright() as p:
     page.locator('.pipe-row button:has-text("编辑")').first.click(); page.wait_for_timeout(800)
     page.fill('#p-schedule', '')  # 运行时输入参数与定时互斥，测试期间先清空
     page.select_option('#p-params .p-row select', 'input'); page.wait_for_timeout(200)
+    check('参数类型切换后清掉旧日期值', page.locator('#p-params .p-row input').nth(1).input_value() == '')
     page.fill('#p-params .p-row input.mono', 'ver')  # 参数名仅限字母/数字/下划线/点
     page.locator('#p-params .p-row input').nth(1).fill('要发布的版本号')  # 运行时输入的备注
     page.click('#p-save'); page.wait_for_timeout(900)
@@ -366,9 +367,50 @@ with sync_playwright() as p:
     page.click('#side-brand'); page.wait_for_timeout(400)
     check('点应用名回服务器页', page.locator('#page-dashboard.active').count() == 1)
 
+    # 18a-b. 服务器页组内排序：用户名一致放一起，再按 IP 数值正序
+    dash_txt = page.locator('#dashboard').inner_text()
+    check('分组内按 IP 正序',
+          dash_txt.index('生产-web1') < dash_txt.index('生产-web2') < dash_txt.index('生产-web3')
+          < dash_txt.index('生产-db-master') < dash_txt.index('生产-db-slave'))
+
+    # 18c2. 批量模式：勾选 → 批量加标签 → 批量移除标签 → 批量删除临时机
+    page.click('#btn-manage'); page.wait_for_timeout(400)
+    page.click('#btn-mgr-batch'); page.wait_for_timeout(300)
+    check('批量模式行勾选框', page.locator('#srv-rows .srv-check').count() >= 10)
+    for nm in ['预发-app1', '预发-app2']:
+        page.locator('.srv-row', has_text=nm).locator('.srv-check').check()
+    page.wait_for_timeout(200)
+    check('批量条已选计数', page.locator('#mgr-batch-cnt').inner_text() == '2')
+    page.click('#btn-mgr-bedit'); page.wait_for_timeout(300)
+    page.check('#bm-addtags-on'); page.fill('#bm-addtags', '回归批')
+    page.click('#bm-apply'); page.wait_for_timeout(1000)
+    check('批量添加标签生效', page.locator('#srv-rows .tagc', has_text='回归批').count() == 2)
+    # 批量移除标签（还原）——应用后会自动退出批量模式，需重进
+    page.click('#btn-mgr-batch'); page.wait_for_timeout(300)
+    for nm in ['预发-app1', '预发-app2']:
+        page.locator('.srv-row', has_text=nm).locator('.srv-check').check()
+    page.click('#btn-mgr-bedit'); page.wait_for_timeout(300)
+    page.check('#bm-deltags-on'); page.fill('#bm-deltags', '回归批')
+    page.click('#bm-apply'); page.wait_for_timeout(1000)
+    check('批量移除标签生效', page.locator('#srv-rows .tagc', has_text='回归批').count() == 0)
+    # 批量删除：先建一台临时机（应用后已退出批量模式，直接新增）
+    page.click('#btn-new-server'); page.wait_for_timeout(200)
+    page.fill('#f-name', '回归-批量机')
+    page.fill('#f-host', '10.9.9.8')
+    page.fill('#f-username', 'root')
+    page.fill('#f-password', 'x')
+    page.click('#btn-submit'); page.wait_for_timeout(800)
+    page.click('#btn-mgr-batch'); page.wait_for_timeout(300)  # 重进批量勾选临时机
+    page.locator('.srv-row', has_text='回归-批量机').locator('.srv-check').check()
+    page.wait_for_timeout(200)
+    page.click('#btn-mgr-bdel'); page.wait_for_timeout(1200)
+    check('批量删除生效', '回归-批量机' not in page.locator('#srv-rows').inner_text())
+    page.click('#modal-close'); page.wait_for_timeout(300)
+
     # 18c. 管理弹窗：筛选弹层（分组/标签）+ 搜索 + 展开表单加宽
     page.click('#btn-manage'); page.wait_for_timeout(400)
     check('新增服务器为小按钮', '新增服务器' in page.locator('#btn-new-server').inner_text())
+    check('行操作按钮为图标式', page.locator('#srv-rows .btn.icon').count() >= 40)
     page.click('#btn-mgr-filter'); page.wait_for_timeout(300)
     check('管理弹窗筛选弹层打开', page.locator('.filter-pop').count() == 1)
     page.locator('.filter-pop .fp-g', has_text='预发环境').click(); page.wait_for_timeout(300)

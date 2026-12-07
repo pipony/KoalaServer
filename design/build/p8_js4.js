@@ -119,7 +119,7 @@ function tryRunPipeline(p, btn, envId) {
     marked.forEach(({ si, i, step }) => {
       const isFile = step.type === 'file';
       const item = document.createElement('div');
-      item.className = 'ps-item';
+      item.className = 'ps-item' + (isFile ? ' with-file' : '');
       const label = document.createElement('div');
       label.className = 'ps-label';
       label.innerHTML = iconSvg(isFile ? 'file-text' : 'terminal', 'ic-s');
@@ -129,7 +129,7 @@ function tryRunPipeline(p, btn, envId) {
       sub.textContent = isFile ? `覆盖写入 ${step.filePath}` : '确认或修改命令';
       label.appendChild(sub);
       const ta = document.createElement('textarea');
-      ta.className = 'textarea';
+      ta.className = 'textarea' + (isFile ? ' ps-file-ta' : '');
       ta.spellcheck = false;
       ta.rows = isFile ? 5 : 2;
       ta.value = isFile ? (step.content || '') : (last[step.id] != null ? last[step.id] : (step.command || ''));
@@ -318,7 +318,17 @@ async function runPipeline(p, presets, btn, envId, paramValues) {
       sv.srvs.forEach((srv) => {
         txt += `── ${srv.name} ──\n` + srv.buf + (srv.buf.endsWith('\n') || !srv.buf ? '' : '\n');
       });
-      pre.innerHTML = txt ? hlRender(txt) : '<span style="color:var(--text-4)">（暂无输出）</span>';
+      if (!txt) {
+        pre.innerHTML = '<span style="color:var(--text-4)">（暂无输出）</span>';
+      } else if (/\x1b\[/.test(txt)) {
+        // 带色输出：先按 ANSI 渲染颜色，再叠加结果高亮（此前集中展示丢颜色的问题）
+        const ar = createAnsiRenderer();
+        const f1 = ar.push(txt);
+        const f2 = ar.flush();
+        pre.append(markHighlights(f1, hlFns), markHighlights(f2, hlFns));
+      } else {
+        pre.innerHTML = hlRender(txt);
+      }
       blk.appendChild(pre);
       aggBox.appendChild(blk);
     });
@@ -353,7 +363,8 @@ async function runPipeline(p, presets, btn, envId, paramValues) {
         out.appendChild(span);
       } else {
         out._ansiR = out._ansiR || createAnsiRenderer();
-        out.appendChild(out._ansiR.push(text));
+        // 带色输出：先渲染 ANSI 颜色，再在文本节点上叠加高亮 <mark>（颜色与高亮共存）
+        out.appendChild(markHighlights(out._ansiR.push(text), hlFns));
       }
       out._needNl = !text.endsWith('\n');
     } else {
@@ -426,7 +437,39 @@ async function runPipeline(p, presets, btn, envId, paramValues) {
           });
           hlStatsEl = document.createElement('span');
           hlStatsEl.className = 'hl-stats';
-          tools.append(seg, hlStatsEl);
+          // 集中展示专用操作：复制 / 下载（去掉颜色码的纯文本）
+          const aggActs = document.createElement('span');
+          aggActs.className = 'pr-agg-acts';
+          aggActs.style.display = 'none';
+          const btnAggCopy = document.createElement('button');
+          btnAggCopy.type = 'button'; btnAggCopy.className = 'btn sm ghost';
+          btnAggCopy.innerHTML = iconSvg('copy', 'ic-s') + '复制';
+          btnAggCopy.title = '复制集中展示的全部输出（纯文本，不含颜色码）';
+          btnAggCopy.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(stripAnsi(allText()));
+              toast('已复制集中展示输出', 'ok');
+            } catch (e) { toast('复制失败: ' + e.message, 'bad'); }
+          });
+          const btnAggDl = document.createElement('button');
+          btnAggDl.type = 'button'; btnAggDl.className = 'btn sm ghost';
+          btnAggDl.innerHTML = iconSvg('download', 'ic-s') + '下载';
+          btnAggDl.title = '下载为 .log 文本文件（纯文本，不含颜色码）';
+          btnAggDl.addEventListener('click', () => {
+            const p2 = (n) => String(n).padStart(2, '0');
+            const ts = new Date();
+            const name = `${p.name}-集中展示-${ts.getFullYear()}${p2(ts.getMonth() + 1)}${p2(ts.getDate())}-${p2(ts.getHours())}${p2(ts.getMinutes())}${p2(ts.getSeconds())}.log`;
+            const blob = new Blob([stripAnsi(allText())], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+          });
+          aggActs.append(btnAggCopy, btnAggDl);
+          segBtns[0].addEventListener('click', () => { aggActs.style.display = 'none'; });
+          segBtns[1].addEventListener('click', () => { aggActs.style.display = ''; });
+          tools.append(seg, aggActs, hlStatsEl);
           if (hlFns.length) tools.appendChild(Object.assign(document.createElement('span'), { className: 'al-sub', textContent: '高亮规则取自该流水线「基本设置 → 结果高亮」' }));
           body.appendChild(tools);
 
@@ -874,12 +917,13 @@ async function showRunDetail(p, id) {
       nm.appendChild(document.createTextNode(names[sid] || sid));
       const pre = document.createElement('pre');
       pre.className = 'rh-out';
-      if (hlFns.length) {
-        pre.innerHTML = hlRenderText(stripAnsiCodes(tail || '') || '（无输出）', hlFns);
-      } else {
-        const ar = createAnsiRenderer();
-        pre.append(ar.push(tail || '（无输出）'), ar.flush());
-      }
+      // 颜色与结果高亮共存：先 ANSI 渲染，再在文本节点上叠加 <mark>
+      //（此前配了高亮规则的流水线会直接去色，只剩 mark）
+      const ar = createAnsiRenderer();
+      const f1 = ar.push(tail || '（无输出）');
+      const f2 = ar.flush();
+      if (hlFns.length) pre.append(markHighlights(f1, hlFns), markHighlights(f2, hlFns));
+      else pre.append(f1, f2);
       body.append(nm, pre);
     });
   }
@@ -897,33 +941,6 @@ function buildHlFns(highlights) {
     return re ? { pattern: h.pattern, re } : null;
   }).filter(Boolean);
 }
-function hlRenderText(text, hlFns) {
-  const escHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const spans = [];
-  hlFns.forEach(({ re }) => {
-    const r = new RegExp(re.source, 'g');
-    let m;
-    while ((m = r.exec(text))) {
-      spans.push([m.index, m.index + m[0].length]);
-      if (!m[0].length) r.lastIndex++;
-    }
-  });
-  if (!spans.length) return escHtml(text);
-  spans.sort((a, b) => a[0] - b[0]);
-  const merged = [];
-  for (const s of spans) {
-    if (merged.length && s[0] <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], s[1]);
-    else merged.push([...s]);
-  }
-  let out = '';
-  let pos = 0;
-  for (const [a, b] of merged) {
-    out += escHtml(text.slice(pos, a)) + '<mark>' + escHtml(text.slice(a, b)) + '</mark>';
-    pos = b;
-  }
-  return out + escHtml(text.slice(pos));
-}
-
 $('rh-close').addEventListener('click', () => $('rh-modal-mask').classList.remove('open'));
 $('rh-modal-mask').addEventListener('click', (e) => {
   if (e.target === $('rh-modal-mask')) $('rh-modal-mask').classList.remove('open');
@@ -2436,7 +2453,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('palette-mask').classList.contains('open')) {
     // ESC 关闭最上层弹窗 / 抽屉
     if (e.key === 'Escape') {
-      const top = ['palette-mask', 'ae-modal-mask', 'ar-modal-mask', 'fb-modal-mask', 'ps-modal-mask', 'pipe-run-modal-mask', 'rh-modal-mask', 'bk-modal-mask', 'fc-modal-mask', 'tp-modal-mask', 'file-modal-mask', 'import-modal-mask', 'about-modal-mask', 'cmd-modal-mask', 'modal-mask']
+      const top = ['palette-mask', 'ae-modal-mask', 'ar-modal-mask', 'bm-modal-mask', 'fb-modal-mask', 'ps-modal-mask', 'pipe-run-modal-mask', 'rh-modal-mask', 'bk-modal-mask', 'fc-modal-mask', 'tp-modal-mask', 'file-modal-mask', 'import-modal-mask', 'about-modal-mask', 'cmd-modal-mask', 'modal-mask']
         .map($)
         .filter((m) => m && m.classList.contains('open'))
         .pop();

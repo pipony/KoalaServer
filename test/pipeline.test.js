@@ -69,6 +69,13 @@ async function startFakeSsh() {
         if (acceptSig) acceptSig();
       });
       session.on('exec', (accept, _reject, info) => {
+        // 模拟登录 shell：服务端把流水线 / 巡检命令包成 ${SHELL:-/bin/bash} -lc '…'，
+        // mock 在此剥壳还原原命令再分发（flakyCounts 等按原命令计数）
+        const login = String(info.command).match(/^\$\{SHELL:-\/bin\/bash\} -lc '([\s\S]*)'$/);
+        if (login) {
+          state.loginWrappedCount = (state.loginWrappedCount || 0) + 1;
+          info.command = login[1].replace(/'\\''/g, "'");
+        }
         state.execLog.push(info.command);
         const stream = accept();
         if (info.command === 'colors') { // 输出 ANSI 颜色（前端渲染测试用）
@@ -472,6 +479,7 @@ test('运行：预设校验——空命令 400，未知步骤的预设被忽略'
 
 test('运行：预设——提交修改后的命令则按修改值执行，全程不暂停', async () => {
   ssh.state.execLog.length = 0;
+  ssh.state.loginWrappedCount = 0;
   const p = await createPipeline([
     { name: '可修改', command: 'echo default', editable: true, condition: { type: 'any', value: '' } },
     { name: '后续', command: 'echo after', condition: { type: 'any', value: '' } },
@@ -489,6 +497,7 @@ test('运行：预设——提交修改后的命令则按修改值执行，全�
   assert.ok(ssh.state.execLog.includes('echo changed'), '远端应执行修改后的命令');
   assert.ok(!ssh.state.execLog.includes('echo default'), '不应执行默认命令');
   assert.ok(ssh.state.execLog.includes('echo after'), '后续步骤正常执行');
+  assert.ok(ssh.state.loginWrappedCount >= 2, '步骤命令应以登录 shell（${SHELL:-/bin/bash} -lc）包装执行');
   // 运行过程中不再暂停等待输入
   assert.ok(!run.events.some((e) => e.type === 'input-request'), '不应出现 input-request 事件');
 });
@@ -927,6 +936,60 @@ test('服务器星标：切换、列表可见、编辑不丢、未知 id 404', a
   assert.equal(r.status, 404);
 });
 
+test('Excel 导出 / 导入：备注与本机常用命令随表格往返', async () => {
+  const XLSX = require('xlsx');
+  // 准备一台带备注和常用命令的服务器
+  await fetch(`${base}/api/servers/${serverId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      note: 'Redis 主库，登录先看日志',
+      commands: [
+        { name: '看日志', cmd: 'tail -f /var/log/redis/redis.log' },
+        { name: '', cmd: 'redis-cli info memory' },
+      ],
+    }),
+  });
+
+  // 导出 → 「备注」「本机常用命令」列存在且内容正确（命令每行一条：名称|命令）
+  const buf = Buffer.from(await (await fetch(base + '/api/servers/export')).arrayBuffer());
+  const wb = XLSX.read(buf, { type: 'buffer' });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
+  const mine = rows.find((x) => x['名称'] === 'fake-ssh');
+  assert.ok(mine, '导出应包含该服务器');
+  assert.equal(mine['备注'], 'Redis 主库，登录先看日志');
+  assert.equal(mine['本机常用命令'], '看日志|tail -f /var/log/redis/redis.log\n|redis-cli info memory');
+
+  // 导入一台新机器（带备注 + 常用命令列）→ 字段还原
+  const wb2 = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb2, XLSX.utils.json_to_sheet([{
+    '名称': 'excel-in', '主机': '10.9.9.9', '端口': 22, '用户名': 'root',
+    '密码': 'pw', '私钥路径': '', '分组': '导入组', '标签': 'a, b',
+    '备注': '从表格导入的机器', '本机常用命令': '看磁盘|df -h\nuptime',
+  }]), '服务器');
+  const b64 = XLSX.write(wb2, { type: 'base64', bookType: 'xlsx' });
+  const imp = await postJson('/api/servers/import', { data: b64 });
+  assert.equal(imp.status, 200);
+  assert.equal((await imp.json()).added, 1);
+  const list = await (await fetch(base + '/api/servers')).json();
+  const got = list.servers.find((x) => x.name === 'excel-in');
+  assert.ok(got, '导入机器应存在');
+  assert.equal(got.group, '导入组');
+  assert.equal(got.note, '从表格导入的机器', '备注应随导入还原');
+  assert.deepEqual(got.commands, [
+    { name: '看磁盘', cmd: 'df -h' },
+    { name: '', cmd: 'uptime' },
+  ], '本机常用命令应随导入还原');
+
+  // 清理：删导入机，还原 fake-ssh 的备注 / 命令
+  await fetch(`${base}/api/servers/${got.id}`, { method: 'DELETE' });
+  await fetch(`${base}/api/servers/${serverId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ note: '', commands: [] }),
+  });
+});
+
 // ---------------- 告警：流水线失败事件 ----------------
 
 test('告警：流水线失败产生事件、成功标记恢复、点开详情即确认', async () => {
@@ -1148,11 +1211,13 @@ test('告警规则：手动运行立即检查、失败产生事件、未知 id 4
   });
   assert.equal(r.status, 200);
   const okRule = (await r.json()).rule;
+  ssh.state.loginWrappedCount = 0;
   r = await fetch(base + '/api/alerts/rules/' + okRule.id + '/run', { method: 'POST' });
   assert.equal(r.status, 200);
   let d = await r.json();
   assert.equal(d.targets, 1);
   assert.equal(d.failures.length, 0, '正常命令不应有失败');
+  assert.ok(ssh.state.loginWrappedCount >= 1, '巡检命令应以登录 shell 包装执行');
   const rules1 = (await (await fetch(base + '/api/alerts/rules')).json()).rules;
   assert.ok((rules1.find((x) => x.id === okRule.id) || {}).lastRunAt, '手动运行应更新 lastRunAt');
 

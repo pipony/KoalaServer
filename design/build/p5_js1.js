@@ -282,6 +282,48 @@ function createAnsiRenderer() {
   };
 }
 
+// 在已渲染的 DOM 片段（如 ANSI 颜色输出）的文本节点上叠加结果高亮 <mark>，
+// 让颜色与高亮共存；hlFns 为空时原样返回
+function markHighlights(root, hlFns) {
+  if (!hlFns || !hlFns.length || !root) return root;
+  const process = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent;
+      const spans = [];
+      hlFns.forEach(({ re }) => {
+        const r = new RegExp(re.source, 'g');
+        let m;
+        while ((m = r.exec(text))) {
+          spans.push([m.index, m.index + m[0].length]);
+          if (!m[0].length) r.lastIndex++;
+        }
+      });
+      if (!spans.length) return;
+      spans.sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      for (const s of spans) {
+        if (merged.length && s[0] <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], s[1]);
+        else merged.push([...s]);
+      }
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      for (const [a, b] of merged) {
+        if (a > pos) frag.appendChild(document.createTextNode(text.slice(pos, a)));
+        const mk = document.createElement('mark');
+        mk.textContent = text.slice(a, b);
+        frag.appendChild(mk);
+        pos = b;
+      }
+      if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+      node.replaceWith(frag);
+      return;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'MARK') [...node.childNodes].forEach(process);
+  };
+  [...root.childNodes].forEach(process);
+  return root;
+}
+
 /* ================= 标签颜色：低饱和、按名字哈希稳定取色 ================= */
 function strHash(s) {
   let h = 0;
@@ -354,6 +396,26 @@ let dashCollapsed = new Set(JSON.parse(localStorage.getItem('dash-collapsed-grou
 let editingId = null;
 
 const groupOf = (s) => s.group || '未分组';
+
+// 组内排序：先用户名（一致的放一起），再按 IP 数值正序；
+// 非 IPv4（域名 / IPv6）回退字符串比较，排在 IPv4 之后
+function ipKey(host) {
+  const m = String(host || '').match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return null;
+  const n = m.slice(1).map(Number);
+  if (n.some((x) => x > 255)) return null;
+  return (((n[0] << 24) | (n[1] << 16) | (n[2] << 8) | n[3]) >>> 0);
+}
+function cmpByUserIp(a, b) {
+  const u = String(a.username || '').localeCompare(String(b.username || ''), 'zh');
+  if (u) return u;
+  const ia = ipKey(a.host);
+  const ib = ipKey(b.host);
+  if (ia != null && ib != null) return ia - ib;
+  if (ia != null) return -1;
+  if (ib != null) return 1;
+  return String(a.host).localeCompare(String(b.host), 'zh');
+}
 
 async function loadHistoryMap() {
   try {
@@ -635,10 +697,11 @@ function renderDashboard() {
     return;
   }
 
-  // 排序：分组按首次出现顺序聚簇，组内星标优先、名称次之
+  // 排序：分组按首次出现顺序聚簇；组内优先用户名（一致的放一起），再按 IP 数值正序
   const groupOrder = new Map(allGroups().map((g, i) => [g, i]));
   const sorted = shown.slice().sort((a, b) =>
     (groupOrder.get(groupOf(a)) ?? 99) - (groupOrder.get(groupOf(b)) ?? 99) ||
+    cmpByUserIp(a, b) ||
     (b.starred ? 1 : 0) - (a.starred ? 1 : 0) ||
     a.name.localeCompare(b.name, 'zh'));
 

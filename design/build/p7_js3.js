@@ -140,7 +140,7 @@ function renderPipeList() {
       }
       const nd = document.createElement('span');
       nd.className = 'pf-node';
-      nd.textContent = `${st.name}·${(st.steps || []).length}`;
+      nd.textContent = st.name;
       nd.title = '步骤：\n' + (st.steps || []).map((x, j) => {
         const body = x.type === 'file' ? `写入文件 ${x.filePath}` : x.command;
         return `  ${j + 1}. ${x.name}: ${body}${x.editable ? '（执行前可修改预设）' : ''}`;
@@ -894,7 +894,8 @@ function makeParamRow(param) {
       sample.textContent = '运行时按目标机器取值';
     }
   };
-  sel.addEventListener('change', syncRow);
+  // 用户切换类型时清掉旧值（如日期格式文本），避免字段看起来还停留在原类型
+  sel.addEventListener('change', () => { inVal.value = ''; syncRow(); });
   inVal.addEventListener('input', () => { if (sel.value === 'date') sample.textContent = inVal.value ? '示例：' + fmtDateFormat(inVal.value) : ''; });
   inVal.value = sel.value === 'date' ? (param.format || '') : sel.value === 'text' ? (param.value || '') : sel.value === 'input' ? (param.note || '') : '';
   syncRow();

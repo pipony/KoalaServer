@@ -17,3 +17,7 @@ offline-bundle/
 
 # 设计评审截图（可由 design/shoot_review.py 重新生成）
 design/screenshots/
+
+# 打包产物（zip 及其解压副本）
+KoalaServer-*.zip
+KoalaServer/

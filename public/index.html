@@ -682,7 +682,8 @@ tr.expand-row > td { padding: 0 !important; border-bottom: 1px solid var(--borde
 
 /* 流水线编辑器 */
 .pipe-edit-grid { display: grid; grid-template-columns: 1fr 240px; gap: 12px; max-width: 900px; align-items: end; margin-bottom: 6px; }
-.stage-flow { display: flex; gap: 24px; overflow-x: auto; padding: 10px 4px 18px; align-items: flex-start; min-height: 180px; }
+/* 模块画布贴满窗口剩余高度：列随之拉高，步骤多时在列内滚动 */
+.stage-flow { display: flex; gap: 24px; overflow-x: auto; padding: 10px 4px 18px; align-items: stretch; height: calc(100vh - 205px); min-height: 320px; }
 .stage-col {
   position: relative; width: 400px; flex-shrink: 0;
   border: 1px solid var(--border-1); border-radius: var(--radius-l); background: var(--bg-2);
@@ -718,7 +719,7 @@ tr.expand-row > td { padding: 0 !important; border-bottom: 1px solid var(--borde
 }
 .stage-tbtn .ic { color: var(--text-3); flex-shrink: 0; }
 .stage-tbtn:hover { border-color: var(--border-2); color: var(--text-1); }
-.stage-steps { border-top: 1px solid var(--border-1); padding-top: 9px; display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow-y: auto; }
+.stage-steps { border-top: 1px solid var(--border-1); padding-top: 9px; display: flex; flex-direction: column; gap: 8px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 .step-card {
   border: 1px solid var(--border-1); background: var(--bg-3); border-radius: var(--radius-m);
   padding: 9px 10px; display: flex; flex-direction: column; gap: 8px;
@@ -777,6 +778,15 @@ tr.expand-row > td { padding: 0 !important; border-bottom: 1px solid var(--borde
 .pr-out .err { color: var(--danger); }
 
 /* 预设收集 */
+/* 运行预设弹窗：贴满窗口剩余高度，条目多时在内容区内部滚动 */
+#ps-modal-mask .modal { display: flex; flex-direction: column; height: calc(100vh - 96px); }
+#ps-modal-mask .modal-head, #ps-modal-mask .cmd-hint, #ps-modal-mask .form-actions { flex-shrink: 0; }
+#ps-items { flex: 1; min-height: 0; overflow-y: auto; padding-right: 2px; }
+/* 写文件预设：内容框撑满弹窗剩余高度（多块时均分；命令类保持紧凑） */
+#ps-items { display: flex; flex-direction: column; }
+#ps-items .form-title, #ps-items .ps-item { flex-shrink: 0; }
+#ps-items .ps-item.with-file { flex: 1 1 auto; min-height: 150px; display: flex; flex-direction: column; }
+#ps-items .ps-item.with-file .ps-file-ta { flex: 1 1 auto; min-height: 110px; resize: vertical; }
 .ps-item { border: 1px solid var(--border-1); border-radius: var(--radius-m); background: var(--bg-3); padding: 10px 12px; margin-bottom: 8px; }
 .ps-item .ps-label { font-size: 12.5px; font-weight: 600; margin-bottom: 6px; word-break: break-all; display: flex; align-items: center; gap: 6px; }
 .ps-item .ps-label .ic { color: var(--text-3); }
@@ -894,6 +904,10 @@ tr.expand-row > td { padding: 0 !important; border-bottom: 1px solid var(--borde
   font-size: 11px; background: var(--bg-4); border-radius: 999px; padding: 0 7px;
   color: var(--text-3); line-height: 16px; font-variant-numeric: tabular-nums;
 }
+/* 批量模式：行前勾选框 + 选中态；批量修改弹窗的行块 */
+.srv-row .srv-check { flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
+.srv-row.selected { border-color: var(--accent); background: var(--accent-bg); }
+.bm-row { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--text-2); }
 @media (max-width: 960px) {
   .modal-cols { flex-direction: column; }
   .mc-right { width: 100%; border-left: none; padding-left: 0; border-top: 1px solid var(--border-1); padding-top: 16px; }
@@ -905,10 +919,7 @@ tr.expand-row > td { padding: 0 !important; border-bottom: 1px solid var(--borde
 }
 .srv-row:hover { border-color: var(--border-2); }
 .srv-row .srv-name { font-weight: 500; }
-.srv-row .srv-addr { color: var(--text-3); font-family: var(--font-mono); font-size: 12px; flex: 1; min-width: 150px; }
-.test-result { font-size: 11.5px; width: 100%; }
-.test-result.ok { color: var(--success); }
-.test-result.bad { color: var(--danger); }
+.srv-row .srv-addr { color: var(--text-3); font-family: var(--font-mono); font-size: 12px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 h3.form-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 8px; border-top: 1px solid var(--border-1); padding-top: 14px; display: flex; align-items: center; justify-content: space-between; color: var(--text-1); }
 .batch-rows { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; max-height: 260px; overflow-y: auto; }
 .batch-row { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; align-items: center; }
@@ -1201,6 +1212,7 @@ h3.form-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 8px; border-
 .pr-stage > .pr-srv { border-top: 1px solid var(--border-1); }
 .pr-stage > .pr-srv .pr-head { background: var(--bg-2); }
 .pr-agg-tools { display: flex; gap: 8px; align-items: center; margin: 2px 0 8px; flex-wrap: wrap; }
+.pr-agg-acts { display: inline-flex; gap: 6px; margin-left: auto; }
 .hl-chip {
   font-size: 11px; border: 1px solid var(--warning); color: var(--warning);
   border-radius: 999px; padding: 1px 8px; font-variant-numeric: tabular-nums;
@@ -1482,6 +1494,15 @@ h3.form-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 8px; border-
             <input type="search" id="mgr-search" placeholder="搜索名称 / 地址 / 分组 / 标签…" autocomplete="off" spellcheck="false" aria-label="搜索服务器列表">
           </div>
           <button type="button" class="btn ghost sm" id="btn-mgr-filter"><span class="ic-wrap ic-s" data-ic="filter"></span>筛选<span class="cnt mgr-cnt" id="mgr-filter-cnt" style="display:none"></span></button>
+          <button type="button" class="btn ghost sm" id="btn-mgr-batch"><span class="ic-wrap ic-s" data-ic="list-checks"></span>批量</button>
+        </div>
+        <div class="batch-bar" id="mgr-batch-bar" style="display:none">
+          <span class="bb-cnt">已选 <b id="mgr-batch-cnt">0</b> 台</span>
+          <span class="bb-acts">
+            <button type="button" class="btn sm" id="btn-mgr-bedit"><span class="ic-wrap ic-s" data-ic="pencil"></span>改分组 / 标签</button>
+            <button type="button" class="btn sm danger" id="btn-mgr-bdel"><span class="ic-wrap ic-s" data-ic="trash"></span>删除</button>
+            <button type="button" class="btn sm ghost" id="btn-mgr-bexit">退出批量</button>
+          </span>
         </div>
         <div id="mgr-filter-active" class="chips-row" style="min-height:0;margin:4px 0 10px"></div>
         <div id="srv-rows"></div>
@@ -1619,7 +1640,8 @@ h3.form-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 8px; border-
     <div class="import-hint">
       选择由「导出服务器信息」生成的 Excel 文件（.xlsx）。<br>
       · 密码列：导出文件里是 <b>******</b> 星号占位——需要带密码导入时，把星号改成真实密码即可；留星号或空白表示不填密码（此时需填私钥路径）<br>
-      · 与现有服务器 <b>主机+端口+用户名</b> 完全相同的行仍会导入，名称自动加「重复」前缀
+      · 与现有服务器 <b>主机+端口+用户名</b> 完全相同的行仍会导入，名称自动加「重复」前缀<br>
+      · <b>备注</b>与<b>本机常用命令</b>两列随导出 / 导入往返（命令每行一条，格式：名称|命令）
     </div>
     <input type="file" id="import-file" accept=".xlsx,.xls" style="margin-bottom:10px">
     <div class="form-actions"><span class="form-msg" id="import-msg"></span></div>
@@ -1665,6 +1687,14 @@ h3.form-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 8px; border-
         <li>运行历史失败/中止条目直接标注失败步骤（机器 · 模块 · 步骤名）；集中展示里无尾换行输出与「✓ 步骤成功」不再粘连</li>
         <li>远程目录浏览器支持「新建文件」：输入文件名选用路径，保存时经 SFTP 新建</li>
         <li>点左上角应用名回到服务器页；快捷键提示改为 Ctrl K（Windows 为主）；流水线 / 告警中心 / 其他工具标题下备注行去掉；「数据存放」清单补全</li>
+        <li>流水线与巡检规则改用<b>登录 shell</b> 执行（自动加载 /etc/profile、~/.bash_profile 等环境，自装命令如 mysql 不再 command not found；命令回显仍为原文）</li>
+        <li>服务器管理新增<b>批量模式</b>：勾选多台后批量修改分组 / 添加 / 移除标签、批量删除</li>
+        <li>Excel 导出 / 导入补「备注」与「本机常用命令」两列（命令每行一条：名称|命令）</li>
+        <li>服务器页组内排序：同用户名的机器放一起，再按 IP 数值正序</li>
+        <li>流水线编辑器模块画布、运行预设弹窗贴满窗口剩余高度；步骤流节点不再显示步骤数；参数类型切换后清掉旧值（不再残留日期格式）</li>
+        <li>流水线输出<b>颜色与高亮共存</b>：集中展示支持 ANSI 颜色，分机展示 / 历史详情在带色输出上叠加结果高亮；历史详情配了高亮规则不再去色</li>
+        <li>集中展示新增<b>复制 / 下载</b>（纯文本 .log，不含颜色码）</li>
+        <li>服务器管理行操作改为定宽图标按钮（含义用悬浮提示），地址超长省略，保证一台一行</li>
       </ul>
       <div class="cl-date">2026-12-06</div>
       <ul>
@@ -2044,6 +2074,35 @@ h3.form-title { font-size: 12.5px; font-weight: 600; margin: 16px 0 8px; border-
   </div>
 </div>
 
+<!-- 服务器批量修改弹窗（管理弹窗-批量模式） -->
+<div class="mask" id="bm-modal-mask" style="z-index:var(--z-submodal)">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head">
+      <h2><span data-ic="list-checks" class="ic-holder"></span>批量修改 <span id="bm-cnt" style="color:var(--text-3);font-weight:400"></span></h2>
+      <button id="bm-cancel" class="btn ghost icon sm" data-tip="关闭"><span class="ic-wrap" data-ic="x"></span></button>
+    </div>
+    <div class="form-grid" style="grid-template-columns:1fr">
+      <div class="bm-row">
+        <label class="check"><input type="checkbox" id="bm-group-on">修改分组（留空 = 设为未分组）</label>
+        <input type="text" id="bm-group" placeholder="如：生产环境（输入联想已有分组）" list="group-list" autocomplete="off">
+      </div>
+      <div class="bm-row">
+        <label class="check"><input type="checkbox" id="bm-addtags-on">添加标签（追加到每台的已有标签）</label>
+        <input type="text" id="bm-addtags" placeholder="多个用逗号分隔，如：web, 核心" autocomplete="off">
+      </div>
+      <div class="bm-row">
+        <label class="check"><input type="checkbox" id="bm-deltags-on">移除标签（从每台的已有标签中删掉）</label>
+        <input type="text" id="bm-deltags" placeholder="多个用逗号分隔，如：待下线" autocomplete="off">
+      </div>
+    </div>
+    <div class="cmd-hint" style="margin:10px 0 0">勾选要应用的项目（可多选）；认证方式、地址等不在批量修改范围内。</div>
+    <div class="form-actions">
+      <button type="button" class="btn primary" id="bm-apply"><span class="ic-wrap" data-ic="check"></span>应用</button>
+      <span class="form-msg" id="bm-msg"></span>
+    </div>
+  </div>
+</div>
+
 <div class="toast-wrap" id="toast-wrap" aria-live="polite"></div>
 
 <script>
@@ -2329,6 +2388,48 @@ function createAnsiRenderer() {
   };
 }
 
+// 在已渲染的 DOM 片段（如 ANSI 颜色输出）的文本节点上叠加结果高亮 <mark>，
+// 让颜色与高亮共存；hlFns 为空时原样返回
+function markHighlights(root, hlFns) {
+  if (!hlFns || !hlFns.length || !root) return root;
+  const process = (node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const text = node.textContent;
+      const spans = [];
+      hlFns.forEach(({ re }) => {
+        const r = new RegExp(re.source, 'g');
+        let m;
+        while ((m = r.exec(text))) {
+          spans.push([m.index, m.index + m[0].length]);
+          if (!m[0].length) r.lastIndex++;
+        }
+      });
+      if (!spans.length) return;
+      spans.sort((a, b) => a[0] - b[0]);
+      const merged = [];
+      for (const s of spans) {
+        if (merged.length && s[0] <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], s[1]);
+        else merged.push([...s]);
+      }
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      for (const [a, b] of merged) {
+        if (a > pos) frag.appendChild(document.createTextNode(text.slice(pos, a)));
+        const mk = document.createElement('mark');
+        mk.textContent = text.slice(a, b);
+        frag.appendChild(mk);
+        pos = b;
+      }
+      if (pos < text.length) frag.appendChild(document.createTextNode(text.slice(pos)));
+      node.replaceWith(frag);
+      return;
+    }
+    if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== 'MARK') [...node.childNodes].forEach(process);
+  };
+  [...root.childNodes].forEach(process);
+  return root;
+}
+
 /* ================= 标签颜色：低饱和、按名字哈希稳定取色 ================= */
 function strHash(s) {
   let h = 0;
@@ -2401,6 +2502,26 @@ let dashCollapsed = new Set(JSON.parse(localStorage.getItem('dash-collapsed-grou
 let editingId = null;
 
 const groupOf = (s) => s.group || '未分组';
+
+// 组内排序：先用户名（一致的放一起），再按 IP 数值正序；
+// 非 IPv4（域名 / IPv6）回退字符串比较，排在 IPv4 之后
+function ipKey(host) {
+  const m = String(host || '').match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (!m) return null;
+  const n = m.slice(1).map(Number);
+  if (n.some((x) => x > 255)) return null;
+  return (((n[0] << 24) | (n[1] << 16) | (n[2] << 8) | n[3]) >>> 0);
+}
+function cmpByUserIp(a, b) {
+  const u = String(a.username || '').localeCompare(String(b.username || ''), 'zh');
+  if (u) return u;
+  const ia = ipKey(a.host);
+  const ib = ipKey(b.host);
+  if (ia != null && ib != null) return ia - ib;
+  if (ia != null) return -1;
+  if (ib != null) return 1;
+  return String(a.host).localeCompare(String(b.host), 'zh');
+}
 
 async function loadHistoryMap() {
   try {
@@ -2682,10 +2803,11 @@ function renderDashboard() {
     return;
   }
 
-  // 排序：分组按首次出现顺序聚簇，组内星标优先、名称次之
+  // 排序：分组按首次出现顺序聚簇；组内优先用户名（一致的放一起），再按 IP 数值正序
   const groupOrder = new Map(allGroups().map((g, i) => [g, i]));
   const sorted = shown.slice().sort((a, b) =>
     (groupOrder.get(groupOf(a)) ?? 99) - (groupOrder.get(groupOf(b)) ?? 99) ||
+    cmpByUserIp(a, b) ||
     (b.starred ? 1 : 0) - (a.starred ? 1 : 0) ||
     a.name.localeCompare(b.name, 'zh'));
 
@@ -3332,6 +3454,101 @@ $('mgr-search').addEventListener('input', (e) => {
   renderSrvRows();
 });
 
+/* 批量模式：勾选多台 → 批量改分组 / 增删标签、批量删除（复用单台 PUT / DELETE API，PATCH 式提交不动认证） */
+let mgrBatch = false;
+let mgrSelected = new Set();
+function splitTagInput(v) {
+  return String(v || '').split(/[,，]/).map((t) => t.trim()).filter(Boolean);
+}
+function updateMgrBatchBar() {
+  $('mgr-batch-cnt').textContent = mgrSelected.size;
+  $('btn-mgr-bedit').disabled = !mgrSelected.size;
+  $('btn-mgr-bdel').disabled = !mgrSelected.size;
+}
+function setMgrBatch(on) {
+  mgrBatch = on;
+  mgrSelected = new Set();
+  $('mgr-batch-bar').style.display = on ? '' : 'none';
+  $('btn-mgr-batch').innerHTML = iconSvg('list-checks', 'ic-s') + (on ? '退出批量' : '批量');
+  $('btn-mgr-batch').title = on ? '退出批量模式' : '勾选多台，批量修改或删除';
+  closeMgrFilterPop();
+  renderSrvRows();
+  updateMgrBatchBar();
+}
+$('btn-mgr-batch').addEventListener('click', () => setMgrBatch(!mgrBatch));
+$('btn-mgr-bexit').addEventListener('click', () => setMgrBatch(false));
+$('btn-mgr-bdel').addEventListener('click', async () => {
+  if (!mgrSelected.size) return;
+  const names = servers.filter((s) => mgrSelected.has(s.id)).map((s) => s.name);
+  if (!confirm(`确定删除选中的 ${mgrSelected.size} 台服务器吗？\n\n${names.join('、')}\n\n（不可恢复；引用它们的流水线 / 规则会因目标为空而报「无法执行」）`)) return;
+  let okN = 0;
+  for (const id of [...mgrSelected]) {
+    try {
+      const r = await fetch('/api/servers/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (r.ok) { okN++; mgrSelected.delete(id); }
+    } catch (_) {}
+  }
+  toast(`已删除 ${okN} 台`, okN ? 'ok' : 'bad');
+  await loadServers();
+  setMgrBatch(false);
+  applyMgrFilters();
+});
+$('btn-mgr-bedit').addEventListener('click', () => {
+  if (!mgrSelected.size) return;
+  $('bm-cnt').textContent = `— 已选 ${mgrSelected.size} 台`;
+  ['bm-group', 'bm-addtags', 'bm-deltags'].forEach((id) => ($(id).value = ''));
+  ['bm-group-on', 'bm-addtags-on', 'bm-deltags-on'].forEach((id) => ($(id).checked = false));
+  const msg = $('bm-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('bm-modal-mask').classList.add('open');
+  ($('bm-group-on').checked ? $('bm-group') : $('bm-group-on')).focus();
+});
+$('bm-cancel').addEventListener('click', () => $('bm-modal-mask').classList.remove('open'));
+$('bm-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('bm-modal-mask')) $('bm-modal-mask').classList.remove('open');
+});
+$('bm-apply').addEventListener('click', async () => {
+  const msg = $('bm-msg');
+  const editGroup = $('bm-group-on').checked;
+  const addTags = splitTagInput($('bm-addtags-on').checked ? $('bm-addtags').value : '');
+  const delTags = splitTagInput($('bm-deltags-on').checked ? $('bm-deltags').value : '');
+  if (!editGroup && !addTags.length && !delTags.length) {
+    msg.className = 'form-msg bad';
+    msg.textContent = '请至少勾选一项并填写内容';
+    return;
+  }
+  const group = $('bm-group').value.trim();
+  const btn = $('bm-apply');
+  btn.disabled = true;
+  msg.className = 'form-msg'; msg.textContent = '应用中…';
+  let okN = 0;
+  for (const id of [...mgrSelected]) {
+    const body = {};
+    if (editGroup) body.group = group;
+    if (addTags.length || delTags.length) {
+      const s = servers.find((x) => x.id === id);
+      const tags = [...((s && s.tags) || [])];
+      addTags.forEach((t) => { if (!tags.includes(t)) tags.push(t); });
+      body.tags = delTags.length ? tags.filter((t) => !delTags.includes(t)) : tags;
+    }
+    try {
+      const r = await fetch('/api/servers/' + encodeURIComponent(id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (r.ok) { okN++; mgrSelected.delete(id); }
+    } catch (_) {}
+  }
+  btn.disabled = false;
+  toast(`已更新 ${okN} 台`, okN ? 'ok' : 'bad');
+  $('bm-modal-mask').classList.remove('open');
+  await loadServers();
+  setMgrBatch(false);
+  applyMgrFilters();
+});
+updateMgrBatchBar();
+
 function renderSrvRows() {
   const box = $('srv-rows');
   box.innerHTML = '';
@@ -3357,34 +3574,56 @@ function renderSrvRows() {
   }
   list.forEach((s) => {
     const row = document.createElement('div');
-    row.className = 'srv-row';
+    row.className = 'srv-row' + (mgrBatch && mgrSelected.has(s.id) ? ' selected' : '');
+    if (mgrBatch) {
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'srv-check';
+      cb.title = '选中以批量操作';
+      cb.checked = mgrSelected.has(s.id);
+      cb.addEventListener('change', () => {
+        cb.checked ? mgrSelected.add(s.id) : mgrSelected.delete(s.id);
+        row.classList.toggle('selected', cb.checked);
+        updateMgrBatchBar();
+      });
+      row.appendChild(cb);
+    }
     const name = document.createElement('span');
     name.className = 'srv-name'; name.textContent = s.name;
     const g = document.createElement('span');
     g.className = 'tagc'; g.textContent = groupOf(s);
     const addr = document.createElement('span');
     addr.className = 'srv-addr'; addr.textContent = `${s.username}@${s.host}:${s.port}`;
-    const btnEdit = document.createElement('button');
-    btnEdit.className = 'btn sm'; btnEdit.textContent = '编辑';
-    const btnCopySrv = document.createElement('button');
-    btnCopySrv.className = 'btn sm'; btnCopySrv.textContent = '复制';
-    btnCopySrv.title = '复制此服务器的信息到新增表单，修改后另存为新服务器';
+    addr.title = addr.textContent;
+    // 行内操作：纯图标定宽按钮（26px），含义用 data-tip 悬浮提示（按钮本身不变）
+    const mkAct = (icon, label, cls, tip) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn icon sm' + (cls ? ' ' + cls : '');
+      b.dataset.tip = tip || label;
+      b.setAttribute('aria-label', label);
+      b.innerHTML = iconSvg(icon, 'ic-s');
+      return b;
+    };
+    const btnEdit = mkAct('pencil', '编辑');
+    const btnCopySrv = mkAct('copy', '复制', '', '复制此服务器的信息到新增表单，另存为新服务器');
     btnCopySrv.addEventListener('click', () => copyServerToForm(s));
-    const btnTest = document.createElement('button');
-    btnTest.className = 'btn sm'; btnTest.textContent = '测试';
-    const btnDel = document.createElement('button');
-    btnDel.className = 'btn sm danger'; btnDel.textContent = '删除';
-    const result = document.createElement('span');
-    result.className = 'test-result';
+    const btnTest = mkAct('zap', '测试', '', '测试 SSH 连接');
+    const btnDel = mkAct('trash', '删除', 'danger', '删除（不可恢复）');
     btnEdit.addEventListener('click', () => startEdit(s));
     btnTest.addEventListener('click', async () => {
-      result.className = 'test-result'; result.textContent = '测试中…';
+      // 结果用右下角 toast 反馈（自动消失），不再在行内追加文字——按钮位置不漂移
+      btnTest.disabled = true;
+      btnTest.innerHTML = '<span class="spin" style="width:12px;height:12px"></span>';
       try {
         const r = await fetch('/api/servers/' + encodeURIComponent(s.id) + '/test', { method: 'POST' });
         const d = await r.json();
-        result.className = 'test-result ' + (d.ok ? 'ok' : 'bad');
-        result.textContent = d.ok ? '连接成功' : (d.error || '失败');
-      } catch (e) { result.className = 'test-result bad'; result.textContent = e.message; }
+        toast(`${s.name}：${d.ok ? '连接成功' : (d.error || '连接失败')}`, d.ok ? 'ok' : 'bad');
+      } catch (e) {
+        toast(`${s.name}：${e.message}`, 'bad');
+      }
+      btnTest.disabled = false;
+      btnTest.innerHTML = iconSvg('zap', 'ic-s');
     });
     btnDel.addEventListener('click', async () => {
       if (!confirm(`确定删除服务器「${s.name}」吗？`)) return;
@@ -3395,7 +3634,7 @@ function renderSrvRows() {
     row.append(name, g, addr);
     (s.tags || []).forEach((t) => row.appendChild(coloredTagEl(t)));
     row.append(makeStarBtn(s));
-    row.append(btnCopySrv, btnEdit, btnTest, btnDel, result);
+    row.append(btnCopySrv, btnEdit, btnTest, btnDel);
     box.appendChild(row);
   });
 }
@@ -4184,7 +4423,7 @@ function renderPipeList() {
       }
       const nd = document.createElement('span');
       nd.className = 'pf-node';
-      nd.textContent = `${st.name}·${(st.steps || []).length}`;
+      nd.textContent = st.name;
       nd.title = '步骤：\n' + (st.steps || []).map((x, j) => {
         const body = x.type === 'file' ? `写入文件 ${x.filePath}` : x.command;
         return `  ${j + 1}. ${x.name}: ${body}${x.editable ? '（执行前可修改预设）' : ''}`;
@@ -4938,7 +5177,8 @@ function makeParamRow(param) {
       sample.textContent = '运行时按目标机器取值';
     }
   };
-  sel.addEventListener('change', syncRow);
+  // 用户切换类型时清掉旧值（如日期格式文本），避免字段看起来还停留在原类型
+  sel.addEventListener('change', () => { inVal.value = ''; syncRow(); });
   inVal.addEventListener('input', () => { if (sel.value === 'date') sample.textContent = inVal.value ? '示例：' + fmtDateFormat(inVal.value) : ''; });
   inVal.value = sel.value === 'date' ? (param.format || '') : sel.value === 'text' ? (param.value || '') : sel.value === 'input' ? (param.note || '') : '';
   syncRow();
@@ -5196,7 +5436,7 @@ function tryRunPipeline(p, btn, envId) {
     marked.forEach(({ si, i, step }) => {
       const isFile = step.type === 'file';
       const item = document.createElement('div');
-      item.className = 'ps-item';
+      item.className = 'ps-item' + (isFile ? ' with-file' : '');
       const label = document.createElement('div');
       label.className = 'ps-label';
       label.innerHTML = iconSvg(isFile ? 'file-text' : 'terminal', 'ic-s');
@@ -5206,7 +5446,7 @@ function tryRunPipeline(p, btn, envId) {
       sub.textContent = isFile ? `覆盖写入 ${step.filePath}` : '确认或修改命令';
       label.appendChild(sub);
       const ta = document.createElement('textarea');
-      ta.className = 'textarea';
+      ta.className = 'textarea' + (isFile ? ' ps-file-ta' : '');
       ta.spellcheck = false;
       ta.rows = isFile ? 5 : 2;
       ta.value = isFile ? (step.content || '') : (last[step.id] != null ? last[step.id] : (step.command || ''));
@@ -5395,7 +5635,17 @@ async function runPipeline(p, presets, btn, envId, paramValues) {
       sv.srvs.forEach((srv) => {
         txt += `── ${srv.name} ──\n` + srv.buf + (srv.buf.endsWith('\n') || !srv.buf ? '' : '\n');
       });
-      pre.innerHTML = txt ? hlRender(txt) : '<span style="color:var(--text-4)">（暂无输出）</span>';
+      if (!txt) {
+        pre.innerHTML = '<span style="color:var(--text-4)">（暂无输出）</span>';
+      } else if (/\x1b\[/.test(txt)) {
+        // 带色输出：先按 ANSI 渲染颜色，再叠加结果高亮（此前集中展示丢颜色的问题）
+        const ar = createAnsiRenderer();
+        const f1 = ar.push(txt);
+        const f2 = ar.flush();
+        pre.append(markHighlights(f1, hlFns), markHighlights(f2, hlFns));
+      } else {
+        pre.innerHTML = hlRender(txt);
+      }
       blk.appendChild(pre);
       aggBox.appendChild(blk);
     });
@@ -5430,7 +5680,8 @@ async function runPipeline(p, presets, btn, envId, paramValues) {
         out.appendChild(span);
       } else {
         out._ansiR = out._ansiR || createAnsiRenderer();
-        out.appendChild(out._ansiR.push(text));
+        // 带色输出：先渲染 ANSI 颜色，再在文本节点上叠加高亮 <mark>（颜色与高亮共存）
+        out.appendChild(markHighlights(out._ansiR.push(text), hlFns));
       }
       out._needNl = !text.endsWith('\n');
     } else {
@@ -5503,7 +5754,39 @@ async function runPipeline(p, presets, btn, envId, paramValues) {
           });
           hlStatsEl = document.createElement('span');
           hlStatsEl.className = 'hl-stats';
-          tools.append(seg, hlStatsEl);
+          // 集中展示专用操作：复制 / 下载（去掉颜色码的纯文本）
+          const aggActs = document.createElement('span');
+          aggActs.className = 'pr-agg-acts';
+          aggActs.style.display = 'none';
+          const btnAggCopy = document.createElement('button');
+          btnAggCopy.type = 'button'; btnAggCopy.className = 'btn sm ghost';
+          btnAggCopy.innerHTML = iconSvg('copy', 'ic-s') + '复制';
+          btnAggCopy.title = '复制集中展示的全部输出（纯文本，不含颜色码）';
+          btnAggCopy.addEventListener('click', async () => {
+            try {
+              await navigator.clipboard.writeText(stripAnsi(allText()));
+              toast('已复制集中展示输出', 'ok');
+            } catch (e) { toast('复制失败: ' + e.message, 'bad'); }
+          });
+          const btnAggDl = document.createElement('button');
+          btnAggDl.type = 'button'; btnAggDl.className = 'btn sm ghost';
+          btnAggDl.innerHTML = iconSvg('download', 'ic-s') + '下载';
+          btnAggDl.title = '下载为 .log 文本文件（纯文本，不含颜色码）';
+          btnAggDl.addEventListener('click', () => {
+            const p2 = (n) => String(n).padStart(2, '0');
+            const ts = new Date();
+            const name = `${p.name}-集中展示-${ts.getFullYear()}${p2(ts.getMonth() + 1)}${p2(ts.getDate())}-${p2(ts.getHours())}${p2(ts.getMinutes())}${p2(ts.getSeconds())}.log`;
+            const blob = new Blob([stripAnsi(allText())], { type: 'text/plain;charset=utf-8' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+          });
+          aggActs.append(btnAggCopy, btnAggDl);
+          segBtns[0].addEventListener('click', () => { aggActs.style.display = 'none'; });
+          segBtns[1].addEventListener('click', () => { aggActs.style.display = ''; });
+          tools.append(seg, aggActs, hlStatsEl);
           if (hlFns.length) tools.appendChild(Object.assign(document.createElement('span'), { className: 'al-sub', textContent: '高亮规则取自该流水线「基本设置 → 结果高亮」' }));
           body.appendChild(tools);
 
@@ -5951,12 +6234,13 @@ async function showRunDetail(p, id) {
       nm.appendChild(document.createTextNode(names[sid] || sid));
       const pre = document.createElement('pre');
       pre.className = 'rh-out';
-      if (hlFns.length) {
-        pre.innerHTML = hlRenderText(stripAnsiCodes(tail || '') || '（无输出）', hlFns);
-      } else {
-        const ar = createAnsiRenderer();
-        pre.append(ar.push(tail || '（无输出）'), ar.flush());
-      }
+      // 颜色与结果高亮共存：先 ANSI 渲染，再在文本节点上叠加 <mark>
+      //（此前配了高亮规则的流水线会直接去色，只剩 mark）
+      const ar = createAnsiRenderer();
+      const f1 = ar.push(tail || '（无输出）');
+      const f2 = ar.flush();
+      if (hlFns.length) pre.append(markHighlights(f1, hlFns), markHighlights(f2, hlFns));
+      else pre.append(f1, f2);
       body.append(nm, pre);
     });
   }
@@ -5974,33 +6258,6 @@ function buildHlFns(highlights) {
     return re ? { pattern: h.pattern, re } : null;
   }).filter(Boolean);
 }
-function hlRenderText(text, hlFns) {
-  const escHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-  const spans = [];
-  hlFns.forEach(({ re }) => {
-    const r = new RegExp(re.source, 'g');
-    let m;
-    while ((m = r.exec(text))) {
-      spans.push([m.index, m.index + m[0].length]);
-      if (!m[0].length) r.lastIndex++;
-    }
-  });
-  if (!spans.length) return escHtml(text);
-  spans.sort((a, b) => a[0] - b[0]);
-  const merged = [];
-  for (const s of spans) {
-    if (merged.length && s[0] <= merged[merged.length - 1][1]) merged[merged.length - 1][1] = Math.max(merged[merged.length - 1][1], s[1]);
-    else merged.push([...s]);
-  }
-  let out = '';
-  let pos = 0;
-  for (const [a, b] of merged) {
-    out += escHtml(text.slice(pos, a)) + '<mark>' + escHtml(text.slice(a, b)) + '</mark>';
-    pos = b;
-  }
-  return out + escHtml(text.slice(pos));
-}
-
 $('rh-close').addEventListener('click', () => $('rh-modal-mask').classList.remove('open'));
 $('rh-modal-mask').addEventListener('click', (e) => {
   if (e.target === $('rh-modal-mask')) $('rh-modal-mask').classList.remove('open');
@@ -7513,7 +7770,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('palette-mask').classList.contains('open')) {
     // ESC 关闭最上层弹窗 / 抽屉
     if (e.key === 'Escape') {
-      const top = ['palette-mask', 'ae-modal-mask', 'ar-modal-mask', 'fb-modal-mask', 'ps-modal-mask', 'pipe-run-modal-mask', 'rh-modal-mask', 'bk-modal-mask', 'fc-modal-mask', 'tp-modal-mask', 'file-modal-mask', 'import-modal-mask', 'about-modal-mask', 'cmd-modal-mask', 'modal-mask']
+      const top = ['palette-mask', 'ae-modal-mask', 'ar-modal-mask', 'bm-modal-mask', 'fb-modal-mask', 'ps-modal-mask', 'pipe-run-modal-mask', 'rh-modal-mask', 'bk-modal-mask', 'fc-modal-mask', 'tp-modal-mask', 'file-modal-mask', 'import-modal-mask', 'about-modal-mask', 'cmd-modal-mask', 'modal-mask']
         .map($)
         .filter((m) => m && m.classList.contains('open'))
         .pop();

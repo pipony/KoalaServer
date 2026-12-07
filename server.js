@@ -447,7 +447,8 @@ app.post('/api/servers/:id/star', (req, res) => withDataLock(() => {
 
 // ---- Excel 导出 / 导入 ----
 
-// 导出：包含尽量多的还原信息；密码永不导出，仅以 ****** 占位便于导入时参考填写
+// 导出：包含尽量多的还原信息；密码永不导出，仅以 ****** 占位便于导入时参考填写；
+// 本机常用命令导出为多行文本，每行「名称|命令」
 app.get('/api/servers/export', (_req, res) => {
   const rows = loadServers().map((s) => ({
     '名称': s.name,
@@ -459,12 +460,14 @@ app.get('/api/servers/export', (_req, res) => {
     '私钥路径': s.privateKeyPath || '',
     '分组': s.group || '',
     '标签': (Array.isArray(s.tags) ? s.tags : []).join(', '),
+    '备注': s.note || '',
+    '本机常用命令': (Array.isArray(s.commands) ? s.commands : []).map((c) => `${c.name || ''}|${c.cmd || ''}`).join('\n'),
   }));
   const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [{
     '名称': '', '主机': '', '端口': 22, '用户名': 'root', '认证方式': '密码',
-    '密码': '', '私钥路径': '', '分组': '', '标签': '',
+    '密码': '', '私钥路径': '', '分组': '', '标签': '', '备注': '', '本机常用命令': '',
   }]);
-  ws['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 7 }, { wch: 10 }, { wch: 9 }, { wch: 12 }, { wch: 26 }, { wch: 12 }, { wch: 20 }];
+  ws['!cols'] = [{ wch: 20 }, { wch: 18 }, { wch: 7 }, { wch: 10 }, { wch: 9 }, { wch: 12 }, { wch: 26 }, { wch: 12 }, { wch: 20 }, { wch: 30 }, { wch: 40 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, '服务器');
   const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
@@ -473,6 +476,17 @@ app.get('/api/servers/export', (_req, res) => {
   res.setHeader('Content-Disposition', `attachment; filename="servers-${date}.xlsx"`);
   res.send(buf);
 });
+
+// 「本机常用命令」列文本 → 命令数组：每行一条，格式 名称|命令（无 | 视为只有命令）
+function parseImportCommands(v) {
+  return sanitizeSrvCommands(
+    String(v || '').split(/\r?\n/).map((ln) => {
+      const s = ln.trim();
+      const i = s.indexOf('|');
+      return i < 0 ? { name: '', cmd: s } : { name: s.slice(0, i), cmd: s.slice(i + 1) };
+    })
+  );
+}
 
 // 导入：还原服务器配置；密码为星号/空白则忽略（走私钥），填了真实密码则使用；
 //       与现有服务器 主机+端口+用户名 完全相同的行仍会导入，名称加「重复」前缀
@@ -512,6 +526,8 @@ app.post('/api/servers/import', (req, res) => withDataLock(() => {
       passphrase: '',
       group: String(row['分组'] || '').trim(),
       tags: sanitizeTags(row['标签']),
+      note: String(row['备注'] || '').trim().slice(0, 200),
+      commands: parseImportCommands(row['本机常用命令']),
     });
     added++;
   }
@@ -1052,6 +1068,14 @@ function pipeExec(conn, command, input, timeoutMs, onChunk, onStream) {
   });
 }
 
+// 登录 shell 包装：ssh exec 到远端是「非登录 + 非交互」shell（$SHELL -c 命令），
+// /etc/profile、~/.bash_profile、~/.zprofile 等不会加载，自装命令（如 mysql）常因 PATH
+// 不含其目录而 command not found。包一层「${SHELL:-/bin/bash} -lc '命令'」让远端先按
+// 登录 shell 跑 profile 再执行原命令；单引号按 '\'' 规则转义，保证内层收到的原文不变。
+function wrapLoginShell(cmd) {
+  return '${SHELL:-/bin/bash} -lc ' + "'" + String(cmd).replace(/'/g, "'\\''") + "'";
+}
+
 // SFTP 覆盖写入远端文件（不存在则新建，存在则保持原权限）——流水线「写文件」步骤使用
 function sftpWriteFile(server, conn, p, content) {
   return new Promise((resolve) => {
@@ -1308,7 +1332,7 @@ async function executePipelineRun(pipe, presetMap, opts) {
       if (aborted) return false;
       noteStart(s.id, si, i);
       send({ type: 'node-start', serverId: s.id, stage: si, step: i, command: step.editable ? runCommand : undefined, attempt: attempt > 1 ? attempt : undefined });
-      const r = await pipeExec(conn, runCommand, null, timeoutMs,
+      const r = await pipeExec(conn, wrapLoginShell(runCommand), null, timeoutMs,
         (k, d) => { send({ type: k, serverId: s.id, stage: si, step: i, data: d }); captureOut(s.id, d); },
         trackStream);
       const c = step.condition || { type: 'any' };
@@ -1323,7 +1347,7 @@ async function executePipelineRun(pipe, presetMap, opts) {
       else if (c.type === 'equals') { ok = r.out.trim() === c.value.trim(); if (!ok) reason = '输出不等于指定内容'; }
       else if (c.type === 'command') {
         send({ type: 'node-check', serverId: s.id, stage: si, step: i, command: c.value });
-        const chk = await pipeExec(conn, c.value, r.out, 60000, null, trackStream);
+        const chk = await pipeExec(conn, wrapLoginShell(c.value), r.out, 60000, null, trackStream);
         ok = !chk.error && !chk.timedOut && chk.code === 0;
         reason = chk.error || (chk.timedOut ? '判断命令超时' : `判断命令 exit ${chk.code}`);
       }
@@ -1655,7 +1679,7 @@ async function runAlertRule(rule) {
       return;
     }
     const cmd = renderTemplate(rule.command, templateVars(s, { name: rule.name }));
-    const r = await pipeExec(conn, cmd, null, cfg.timeoutMs, null, null);
+    const r = await pipeExec(conn, wrapLoginShell(cmd), null, cfg.timeoutMs, null, null);
     const v = evalRuleCondition(rule.condition, r);
     if (!v.ok) failures.push(`${s.name}: ${v.reason}`);
   }));

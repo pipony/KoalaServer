@@ -118,6 +118,101 @@ $('mgr-search').addEventListener('input', (e) => {
   renderSrvRows();
 });
 
+/* 批量模式：勾选多台 → 批量改分组 / 增删标签、批量删除（复用单台 PUT / DELETE API，PATCH 式提交不动认证） */
+let mgrBatch = false;
+let mgrSelected = new Set();
+function splitTagInput(v) {
+  return String(v || '').split(/[,，]/).map((t) => t.trim()).filter(Boolean);
+}
+function updateMgrBatchBar() {
+  $('mgr-batch-cnt').textContent = mgrSelected.size;
+  $('btn-mgr-bedit').disabled = !mgrSelected.size;
+  $('btn-mgr-bdel').disabled = !mgrSelected.size;
+}
+function setMgrBatch(on) {
+  mgrBatch = on;
+  mgrSelected = new Set();
+  $('mgr-batch-bar').style.display = on ? '' : 'none';
+  $('btn-mgr-batch').innerHTML = iconSvg('list-checks', 'ic-s') + (on ? '退出批量' : '批量');
+  $('btn-mgr-batch').title = on ? '退出批量模式' : '勾选多台，批量修改或删除';
+  closeMgrFilterPop();
+  renderSrvRows();
+  updateMgrBatchBar();
+}
+$('btn-mgr-batch').addEventListener('click', () => setMgrBatch(!mgrBatch));
+$('btn-mgr-bexit').addEventListener('click', () => setMgrBatch(false));
+$('btn-mgr-bdel').addEventListener('click', async () => {
+  if (!mgrSelected.size) return;
+  const names = servers.filter((s) => mgrSelected.has(s.id)).map((s) => s.name);
+  if (!confirm(`确定删除选中的 ${mgrSelected.size} 台服务器吗？\n\n${names.join('、')}\n\n（不可恢复；引用它们的流水线 / 规则会因目标为空而报「无法执行」）`)) return;
+  let okN = 0;
+  for (const id of [...mgrSelected]) {
+    try {
+      const r = await fetch('/api/servers/' + encodeURIComponent(id), { method: 'DELETE' });
+      if (r.ok) { okN++; mgrSelected.delete(id); }
+    } catch (_) {}
+  }
+  toast(`已删除 ${okN} 台`, okN ? 'ok' : 'bad');
+  await loadServers();
+  setMgrBatch(false);
+  applyMgrFilters();
+});
+$('btn-mgr-bedit').addEventListener('click', () => {
+  if (!mgrSelected.size) return;
+  $('bm-cnt').textContent = `— 已选 ${mgrSelected.size} 台`;
+  ['bm-group', 'bm-addtags', 'bm-deltags'].forEach((id) => ($(id).value = ''));
+  ['bm-group-on', 'bm-addtags-on', 'bm-deltags-on'].forEach((id) => ($(id).checked = false));
+  const msg = $('bm-msg');
+  msg.className = 'form-msg'; msg.textContent = '';
+  $('bm-modal-mask').classList.add('open');
+  ($('bm-group-on').checked ? $('bm-group') : $('bm-group-on')).focus();
+});
+$('bm-cancel').addEventListener('click', () => $('bm-modal-mask').classList.remove('open'));
+$('bm-modal-mask').addEventListener('click', (e) => {
+  if (e.target === $('bm-modal-mask')) $('bm-modal-mask').classList.remove('open');
+});
+$('bm-apply').addEventListener('click', async () => {
+  const msg = $('bm-msg');
+  const editGroup = $('bm-group-on').checked;
+  const addTags = splitTagInput($('bm-addtags-on').checked ? $('bm-addtags').value : '');
+  const delTags = splitTagInput($('bm-deltags-on').checked ? $('bm-deltags').value : '');
+  if (!editGroup && !addTags.length && !delTags.length) {
+    msg.className = 'form-msg bad';
+    msg.textContent = '请至少勾选一项并填写内容';
+    return;
+  }
+  const group = $('bm-group').value.trim();
+  const btn = $('bm-apply');
+  btn.disabled = true;
+  msg.className = 'form-msg'; msg.textContent = '应用中…';
+  let okN = 0;
+  for (const id of [...mgrSelected]) {
+    const body = {};
+    if (editGroup) body.group = group;
+    if (addTags.length || delTags.length) {
+      const s = servers.find((x) => x.id === id);
+      const tags = [...((s && s.tags) || [])];
+      addTags.forEach((t) => { if (!tags.includes(t)) tags.push(t); });
+      body.tags = delTags.length ? tags.filter((t) => !delTags.includes(t)) : tags;
+    }
+    try {
+      const r = await fetch('/api/servers/' + encodeURIComponent(id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (r.ok) { okN++; mgrSelected.delete(id); }
+    } catch (_) {}
+  }
+  btn.disabled = false;
+  toast(`已更新 ${okN} 台`, okN ? 'ok' : 'bad');
+  $('bm-modal-mask').classList.remove('open');
+  await loadServers();
+  setMgrBatch(false);
+  applyMgrFilters();
+});
+updateMgrBatchBar();
+
 function renderSrvRows() {
   const box = $('srv-rows');
   box.innerHTML = '';
@@ -143,34 +238,56 @@ function renderSrvRows() {
   }
   list.forEach((s) => {
     const row = document.createElement('div');
-    row.className = 'srv-row';
+    row.className = 'srv-row' + (mgrBatch && mgrSelected.has(s.id) ? ' selected' : '');
+    if (mgrBatch) {
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'srv-check';
+      cb.title = '选中以批量操作';
+      cb.checked = mgrSelected.has(s.id);
+      cb.addEventListener('change', () => {
+        cb.checked ? mgrSelected.add(s.id) : mgrSelected.delete(s.id);
+        row.classList.toggle('selected', cb.checked);
+        updateMgrBatchBar();
+      });
+      row.appendChild(cb);
+    }
     const name = document.createElement('span');
     name.className = 'srv-name'; name.textContent = s.name;
     const g = document.createElement('span');
     g.className = 'tagc'; g.textContent = groupOf(s);
     const addr = document.createElement('span');
     addr.className = 'srv-addr'; addr.textContent = `${s.username}@${s.host}:${s.port}`;
-    const btnEdit = document.createElement('button');
-    btnEdit.className = 'btn sm'; btnEdit.textContent = '编辑';
-    const btnCopySrv = document.createElement('button');
-    btnCopySrv.className = 'btn sm'; btnCopySrv.textContent = '复制';
-    btnCopySrv.title = '复制此服务器的信息到新增表单，修改后另存为新服务器';
+    addr.title = addr.textContent;
+    // 行内操作：纯图标定宽按钮（26px），含义用 data-tip 悬浮提示（按钮本身不变）
+    const mkAct = (icon, label, cls, tip) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'btn icon sm' + (cls ? ' ' + cls : '');
+      b.dataset.tip = tip || label;
+      b.setAttribute('aria-label', label);
+      b.innerHTML = iconSvg(icon, 'ic-s');
+      return b;
+    };
+    const btnEdit = mkAct('pencil', '编辑');
+    const btnCopySrv = mkAct('copy', '复制', '', '复制此服务器的信息到新增表单，另存为新服务器');
     btnCopySrv.addEventListener('click', () => copyServerToForm(s));
-    const btnTest = document.createElement('button');
-    btnTest.className = 'btn sm'; btnTest.textContent = '测试';
-    const btnDel = document.createElement('button');
-    btnDel.className = 'btn sm danger'; btnDel.textContent = '删除';
-    const result = document.createElement('span');
-    result.className = 'test-result';
+    const btnTest = mkAct('zap', '测试', '', '测试 SSH 连接');
+    const btnDel = mkAct('trash', '删除', 'danger', '删除（不可恢复）');
     btnEdit.addEventListener('click', () => startEdit(s));
     btnTest.addEventListener('click', async () => {
-      result.className = 'test-result'; result.textContent = '测试中…';
+      // 结果用右下角 toast 反馈（自动消失），不再在行内追加文字——按钮位置不漂移
+      btnTest.disabled = true;
+      btnTest.innerHTML = '<span class="spin" style="width:12px;height:12px"></span>';
       try {
         const r = await fetch('/api/servers/' + encodeURIComponent(s.id) + '/test', { method: 'POST' });
         const d = await r.json();
-        result.className = 'test-result ' + (d.ok ? 'ok' : 'bad');
-        result.textContent = d.ok ? '连接成功' : (d.error || '失败');
-      } catch (e) { result.className = 'test-result bad'; result.textContent = e.message; }
+        toast(`${s.name}：${d.ok ? '连接成功' : (d.error || '连接失败')}`, d.ok ? 'ok' : 'bad');
+      } catch (e) {
+        toast(`${s.name}：${e.message}`, 'bad');
+      }
+      btnTest.disabled = false;
+      btnTest.innerHTML = iconSvg('zap', 'ic-s');
     });
     btnDel.addEventListener('click', async () => {
       if (!confirm(`确定删除服务器「${s.name}」吗？`)) return;
@@ -181,7 +298,7 @@ function renderSrvRows() {
     row.append(name, g, addr);
     (s.tags || []).forEach((t) => row.appendChild(coloredTagEl(t)));
     row.append(makeStarBtn(s));
-    row.append(btnCopySrv, btnEdit, btnTest, btnDel, result);
+    row.append(btnCopySrv, btnEdit, btnTest, btnDel);
     box.appendChild(row);
   });
 }
